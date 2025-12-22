@@ -1,0 +1,21 @@
+{
+  "accountAssociation": {
+    "header": "",
+    "payload": "",
+    "signature": ""
+  },
+  "frame": {
+    "version": "1",
+    "name": "OGevent Survey",
+    "homeUrl": "https://fardata.vercel.app",
+    "iconUrl": "https://fardata.vercel.app/icon.png",
+    "splashImageUrl": "https://fardata.vercel.app/splash.png",
+    "splashBackgroundColor": "#0052FF",
+    "webhookUrl": "https://fardata.vercel.app/api/webhook",
+    "subtitle": "Anonymous surveys, real rewards",
+    "description": "Complete surveys anonymously and earn crypto rewards on Base. Privacy-first, no identity stored.",
+    "primaryCategory": "social",
+    "tags": ["survey", "rewards", "base", "privacy"]
+  }
+}
+
