@@ -1,0 +1,181 @@
+/**
+ * Survey CRUD operations.
+ * 
+ * This module handles all survey-related database operations.
+ * Currently uses in-memory storage for development.
+ * TODO: Replace with Vercel Postgres for production.
+ */
+
+import { v4 as uuidv4 } from 'uuid';
+import { 
+  Survey, 
+  SurveyStatus, 
+  CreateSurveyInput,
+} from './schema';
+
+// =====================
+// In-Memory Storage
+// =====================
+
+// TODO: Replace with Vercel Postgres
+const surveys: Map<string, Survey> = new Map();
+
+// =====================
+// Survey Operations
+// =====================
+
+/**
+ * Create a new survey.
+ * Status starts as DRAFT.
+ */
+export async function createSurvey(input: CreateSurveyInput): Promise<Survey> {
+  const survey: Survey = {
+    id: uuidv4(),
+    title: input.title,
+    description: input.description || null,
+    questions: input.questions,
+    poolAmount: input.poolAmount,
+    poolToken: input.poolToken,
+    targetResponses: input.targetResponses,
+    currentResponses: 0,
+    status: SurveyStatus.DRAFT,
+    paymentTxHash: null,
+    createdAt: new Date(),
+    closedAt: null,
+  };
+  
+  surveys.set(survey.id, survey);
+  return survey;
+}
+
+/**
+ * Get a survey by ID.
+ */
+export async function getSurvey(id: string): Promise<Survey | null> {
+  return surveys.get(id) || null;
+}
+
+/**
+ * Get all surveys.
+ * Optionally filter by status.
+ */
+export async function listSurveys(status?: SurveyStatus): Promise<Survey[]> {
+  const allSurveys = Array.from(surveys.values());
+  
+  if (status) {
+    return allSurveys.filter(s => s.status === status);
+  }
+  
+  return allSurveys;
+}
+
+/**
+ * Update survey status.
+ * Validates state transitions.
+ */
+export async function updateSurveyStatus(
+  id: string, 
+  newStatus: SurveyStatus
+): Promise<Survey | null> {
+  const survey = surveys.get(id);
+  if (!survey) return null;
+  
+  // Validate state transitions
+  const validTransitions: Record<SurveyStatus, SurveyStatus[]> = {
+    [SurveyStatus.DRAFT]: [SurveyStatus.PENDING_PAYMENT],
+    [SurveyStatus.PENDING_PAYMENT]: [SurveyStatus.ACTIVE, SurveyStatus.DRAFT],
+    [SurveyStatus.ACTIVE]: [SurveyStatus.CLOSED],
+    [SurveyStatus.CLOSED]: [],
+  };
+  
+  if (!validTransitions[survey.status].includes(newStatus)) {
+    throw new Error(`Invalid status transition: ${survey.status} -> ${newStatus}`);
+  }
+  
+  survey.status = newStatus;
+  
+  if (newStatus === SurveyStatus.CLOSED) {
+    survey.closedAt = new Date();
+  }
+  
+  surveys.set(id, survey);
+  return survey;
+}
+
+/**
+ * Mark survey as funded and activate it.
+ */
+export async function activateSurvey(
+  id: string, 
+  txHash: string
+): Promise<Survey | null> {
+  const survey = surveys.get(id);
+  if (!survey) return null;
+  
+  if (survey.status !== SurveyStatus.PENDING_PAYMENT) {
+    throw new Error('Survey must be in PENDING_PAYMENT status to activate');
+  }
+  
+  survey.status = SurveyStatus.ACTIVE;
+  survey.paymentTxHash = txHash;
+  
+  surveys.set(id, survey);
+  return survey;
+}
+
+/**
+ * Increment response count.
+ * Auto-closes if target reached.
+ */
+export async function incrementResponseCount(id: string): Promise<Survey | null> {
+  const survey = surveys.get(id);
+  if (!survey) return null;
+  
+  if (survey.status !== SurveyStatus.ACTIVE) {
+    throw new Error('Survey must be ACTIVE to accept responses');
+  }
+  
+  survey.currentResponses += 1;
+  
+  // Auto-close if target reached
+  if (survey.currentResponses >= survey.targetResponses) {
+    survey.status = SurveyStatus.CLOSED;
+    survey.closedAt = new Date();
+  }
+  
+  surveys.set(id, survey);
+  return survey;
+}
+
+/**
+ * Submit survey to pending payment status.
+ * Called when company finishes configuring the survey.
+ */
+export async function submitForPayment(id: string): Promise<Survey | null> {
+  const survey = surveys.get(id);
+  if (!survey) return null;
+  
+  if (survey.status !== SurveyStatus.DRAFT) {
+    throw new Error('Only DRAFT surveys can be submitted for payment');
+  }
+  
+  // Validate survey has questions
+  if (survey.questions.length === 0) {
+    throw new Error('Survey must have at least one question');
+  }
+  
+  survey.status = SurveyStatus.PENDING_PAYMENT;
+  surveys.set(id, survey);
+  return survey;
+}
+
+/**
+ * Calculate reward per response.
+ * Simple equal split - no identity weighting.
+ */
+export function calculateRewardPerResponse(survey: Survey): string {
+  const poolAmount = parseFloat(survey.poolAmount);
+  const rewardPerResponse = poolAmount / survey.targetResponses;
+  return rewardPerResponse.toFixed(18);
+}
+

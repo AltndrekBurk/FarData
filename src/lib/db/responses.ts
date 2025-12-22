@@ -1,0 +1,178 @@
+/**
+ * Response CRUD operations.
+ * 
+ * This module handles all survey response-related database operations.
+ * Currently uses in-memory storage for development.
+ * 
+ * IMPORTANT: No identity data is stored. All responses are anonymous.
+ */
+
+import { v4 as uuidv4 } from 'uuid';
+import { 
+  SurveyResponse, 
+  Answer,
+  QuestionAnalytics,
+  SurveyAnalytics,
+} from './schema';
+import { getSurvey, incrementResponseCount } from './surveys';
+
+// =====================
+// In-Memory Storage
+// =====================
+
+// TODO: Replace with Vercel Postgres
+const responses: Map<string, SurveyResponse> = new Map();
+
+// =====================
+// Response Operations
+// =====================
+
+/**
+ * Create a new response.
+ * Increments the survey's response count.
+ * 
+ * NOTE: No identity data is stored.
+ */
+export async function createResponse(
+  surveyId: string,
+  answers: Answer[],
+  payoutAddress: string
+): Promise<SurveyResponse> {
+  // Validate survey exists and is active
+  const survey = await getSurvey(surveyId);
+  if (!survey) {
+    throw new Error('Survey not found');
+  }
+  if (survey.status !== 'ACTIVE') {
+    throw new Error('Survey is not active');
+  }
+  
+  // Validate all questions are answered
+  const questionIds = new Set(survey.questions.map(q => q.id));
+  const answeredIds = new Set(answers.map(a => a.questionId));
+  
+  if (questionIds.size !== answeredIds.size) {
+    throw new Error('All questions must be answered');
+  }
+  
+  for (const qId of questionIds) {
+    if (!answeredIds.has(qId)) {
+      throw new Error(`Question ${qId} not answered`);
+    }
+  }
+  
+  // Validate answer options exist
+  for (const answer of answers) {
+    const question = survey.questions.find(q => q.id === answer.questionId);
+    if (!question) {
+      throw new Error(`Question ${answer.questionId} not found`);
+    }
+    const optionExists = question.options.some(o => o.id === answer.selectedOptionId);
+    if (!optionExists) {
+      throw new Error(`Option ${answer.selectedOptionId} not found for question ${answer.questionId}`);
+    }
+  }
+  
+  // Create response
+  const response: SurveyResponse = {
+    id: uuidv4(),
+    surveyId,
+    answers,
+    payoutAddress,
+    payoutTxHash: null,
+    payoutAmount: null,
+    submittedAt: new Date(),
+  };
+  
+  responses.set(response.id, response);
+  
+  // Increment survey response count
+  await incrementResponseCount(surveyId);
+  
+  return response;
+}
+
+/**
+ * Get a response by ID.
+ */
+export async function getResponse(id: string): Promise<SurveyResponse | null> {
+  return responses.get(id) || null;
+}
+
+/**
+ * Get all responses for a survey.
+ */
+export async function getResponsesBySurvey(surveyId: string): Promise<SurveyResponse[]> {
+  return Array.from(responses.values()).filter(r => r.surveyId === surveyId);
+}
+
+/**
+ * Mark response as paid.
+ */
+export async function markResponsePaid(
+  id: string, 
+  txHash: string, 
+  amount: string
+): Promise<SurveyResponse | null> {
+  const response = responses.get(id);
+  if (!response) return null;
+  
+  response.payoutTxHash = txHash;
+  response.payoutAmount = amount;
+  
+  responses.set(id, response);
+  return response;
+}
+
+/**
+ * Get aggregated analytics for a survey.
+ * NO per-user data is included.
+ */
+export async function getSurveyAnalytics(surveyId: string): Promise<SurveyAnalytics | null> {
+  const survey = await getSurvey(surveyId);
+  if (!survey) return null;
+  
+  const surveyResponses = await getResponsesBySurvey(surveyId);
+  
+  // Calculate question-level statistics
+  const questionStats: QuestionAnalytics[] = survey.questions.map(question => {
+    // Count option selections
+    const optionDistribution: Record<string, number> = {};
+    
+    // Initialize all options with 0
+    for (const option of question.options) {
+      optionDistribution[option.id] = 0;
+    }
+    
+    // Count actual selections
+    for (const response of surveyResponses) {
+      const answer = response.answers.find(a => a.questionId === question.id);
+      if (answer) {
+        optionDistribution[answer.selectedOptionId] = 
+          (optionDistribution[answer.selectedOptionId] || 0) + 1;
+      }
+    }
+    
+    return {
+      questionId: question.id,
+      questionText: question.text,
+      optionDistribution,
+    };
+  });
+  
+  return {
+    surveyId,
+    responseCount: surveyResponses.length,
+    completionRate: surveyResponses.length / survey.targetResponses,
+    questionStats,
+  };
+}
+
+/**
+ * Get pending payouts (responses without payout tx hash).
+ */
+export async function getPendingPayouts(surveyId: string): Promise<SurveyResponse[]> {
+  const surveyResponses = await getResponsesBySurvey(surveyId);
+  return surveyResponses.filter(r => !r.payoutTxHash);
+}
+
