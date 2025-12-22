@@ -2,6 +2,8 @@
 
 **Base Mini App · OnchainKit · Privacy-First**
 
+🌐 **Live Demo**: [fardata.vercel.app](https://fardata.vercel.app/)
+
 An incentivized survey platform that runs inside Base App, enabling companies to gather anonymous user insights while respecting privacy.
 
 ---
@@ -180,6 +182,7 @@ This project follows:
 
 ## 🔗 Links
 
+- **Live App**: https://fardata.vercel.app/
 - **Base Mini Apps**: https://docs.base.org/mini-apps/
 - **OnchainKit**: https://onchainkit.xyz/
 
