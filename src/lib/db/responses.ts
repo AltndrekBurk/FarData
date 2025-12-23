@@ -176,3 +176,13 @@ export async function getPendingPayouts(surveyId: string): Promise<SurveyRespons
   return surveyResponses.filter(r => !r.payoutTxHash);
 }
 
+/**
+ * Get all responses by wallet address.
+ * Used for user's "My Responses" page.
+ */
+export async function getResponsesByWallet(walletAddress: string): Promise<SurveyResponse[]> {
+  return Array.from(responses.values())
+    .filter(r => r.payoutAddress.toLowerCase() === walletAddress.toLowerCase())
+    .sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime());
+}
+

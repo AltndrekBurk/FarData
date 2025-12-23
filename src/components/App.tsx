@@ -22,7 +22,7 @@ export default function App() {
         </div>
         
         {/* CTA Cards */}
-        <div className="grid md:grid-cols-2 gap-6 mb-16">
+        <div className="grid md:grid-cols-3 gap-6 mb-16">
           {/* For Participants */}
           <Link 
             href="/surveys"
@@ -37,6 +37,23 @@ export default function App() {
             </p>
             <span className="text-blue-600 font-medium group-hover:underline">
               Browse Surveys →
+            </span>
+          </Link>
+          
+          {/* My Surveys */}
+          <Link 
+            href="/my-surveys"
+            className="block p-8 bg-white rounded-2xl border border-gray-200 hover:border-green-500 hover:shadow-xl transition-all group"
+          >
+            <div className="text-4xl mb-4">💰</div>
+            <h2 className="text-2xl font-semibold text-gray-900 mb-2 group-hover:text-green-600">
+              My Earnings
+            </h2>
+            <p className="text-gray-600 mb-4">
+              View your completed surveys and track your earnings.
+            </p>
+            <span className="text-green-600 font-medium group-hover:underline">
+              View My Surveys →
             </span>
           </Link>
           
