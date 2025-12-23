@@ -18,6 +18,20 @@ interface QuestionForm {
  * Allows companies to create new surveys with questions.
  * Requires wallet connection for ownership verification.
  */
+/**
+ * Eligibility criteria state
+ * Per docs/llms-full.txt: Use client context for personalization/analytics
+ */
+interface EligibilityForm {
+  minFollowers: string;
+  minAccountAgeDays: string;
+  minCastCount: string;
+  // Channel activity (per docs/external/index.md: Farcaster data integration)
+  channelId: string;
+  minChannelCasts: string;
+  mustBeChannelMember: boolean;
+}
+
 export default function CreateSurveyPage() {
   const router = useRouter();
   const { address, isConnected } = useAccount();
@@ -30,6 +44,15 @@ export default function CreateSurveyPage() {
   const [questions, setQuestions] = useState<QuestionForm[]>([
     { id: uuidv4(), text: '', options: [{ id: uuidv4(), text: '' }, { id: uuidv4(), text: '' }] }
   ]);
+  const [eligibility, setEligibility] = useState<EligibilityForm>({
+    minFollowers: '',
+    minAccountAgeDays: '',
+    minCastCount: '',
+    channelId: '',
+    minChannelCasts: '',
+    mustBeChannelMember: false,
+  });
+  const [showEligibility, setShowEligibility] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   
@@ -97,6 +120,17 @@ export default function CreateSurveyPage() {
         throw new Error('All options must have text');
       }
       
+      // Build eligibility criteria (only non-empty values)
+      const eligibilityData: Record<string, unknown> = {};
+      if (eligibility.minFollowers) eligibilityData.minFollowers = parseInt(eligibility.minFollowers);
+      if (eligibility.minAccountAgeDays) eligibilityData.minAccountAgeDays = parseInt(eligibility.minAccountAgeDays);
+      if (eligibility.minCastCount) eligibilityData.minCastCount = parseInt(eligibility.minCastCount);
+      if (eligibility.channelId) {
+        eligibilityData.channelId = eligibility.channelId.trim().replace(/^\//, ''); // Remove leading /
+        if (eligibility.minChannelCasts) eligibilityData.minChannelCasts = parseInt(eligibility.minChannelCasts);
+        if (eligibility.mustBeChannelMember) eligibilityData.mustBeChannelMember = true;
+      }
+      
       const response = await fetch('/api/surveys', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -107,6 +141,7 @@ export default function CreateSurveyPage() {
           poolToken: 'ETH',
           targetResponses,
           ownerAddress: address, // Owner wallet for access control
+          eligibility: Object.keys(eligibilityData).length > 0 ? eligibilityData : undefined,
           questions: questions.map(q => ({
             id: q.id,
             text: q.text.trim(),
@@ -255,6 +290,148 @@ export default function CreateSurveyPage() {
                 Reward per response: <strong>{rewardPerResponse} ETH</strong>
               </p>
             </div>
+          </div>
+          
+          {/* Eligibility Criteria - per docs/llms-full.txt: defer auth until value shown */}
+          <div className="p-6 bg-white rounded-xl border border-gray-200 space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-lg font-medium text-gray-900">Eligibility Criteria</h2>
+                <p className="text-sm text-gray-500">
+                  Filter participants by Farcaster profile & activity
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowEligibility(!showEligibility)}
+                className="text-sm text-blue-600 hover:text-blue-700"
+              >
+                {showEligibility ? 'Hide' : 'Configure'}
+              </button>
+            </div>
+            
+            {showEligibility && (
+              <div className="space-y-4 pt-4 border-t border-gray-100">
+                {/* Profile Criteria */}
+                <div className="grid grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Min Followers
+                    </label>
+                    <input
+                      type="number"
+                      value={eligibility.minFollowers}
+                      onChange={(e) => setEligibility({...eligibility, minFollowers: e.target.value})}
+                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      placeholder="0"
+                      min="0"
+                    />
+                  </div>
+                  
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Min Account Age (days)
+                    </label>
+                    <input
+                      type="number"
+                      value={eligibility.minAccountAgeDays}
+                      onChange={(e) => setEligibility({...eligibility, minAccountAgeDays: e.target.value})}
+                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      placeholder="0"
+                      min="0"
+                    />
+                  </div>
+                  
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Min Total Casts
+                    </label>
+                    <input
+                      type="number"
+                      value={eligibility.minCastCount}
+                      onChange={(e) => setEligibility({...eligibility, minCastCount: e.target.value})}
+                      className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      placeholder="0"
+                      min="0"
+                    />
+                  </div>
+                </div>
+                
+                {/* Channel Criteria - per docs/external/index.md: Farcaster channel integration */}
+                <div className="pt-4 border-t border-gray-100">
+                  <h3 className="text-sm font-medium text-gray-900 mb-3">
+                    📢 Channel Activity (Optional)
+                  </h3>
+                  <p className="text-xs text-gray-500 mb-3">
+                    Target users active in a specific Farcaster channel
+                  </p>
+                  
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Channel ID
+                      </label>
+                      <input
+                        type="text"
+                        value={eligibility.channelId}
+                        onChange={(e) => setEligibility({...eligibility, channelId: e.target.value})}
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        placeholder="base, farcaster, etc."
+                      />
+                    </div>
+                    
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Min Channel Casts
+                      </label>
+                      <input
+                        type="number"
+                        value={eligibility.minChannelCasts}
+                        onChange={(e) => setEligibility({...eligibility, minChannelCasts: e.target.value})}
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                        placeholder="0"
+                        min="0"
+                        disabled={!eligibility.channelId}
+                      />
+                    </div>
+                  </div>
+                  
+                  <div className="mt-3">
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={eligibility.mustBeChannelMember}
+                        onChange={(e) => setEligibility({...eligibility, mustBeChannelMember: e.target.checked})}
+                        className="w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500"
+                        disabled={!eligibility.channelId}
+                      />
+                      <span className="text-sm text-gray-700">
+                        Must be a member of the channel
+                      </span>
+                    </label>
+                  </div>
+                </div>
+                
+                {/* Eligibility Summary */}
+                {(eligibility.minFollowers || eligibility.minAccountAgeDays || eligibility.minCastCount || eligibility.channelId) && (
+                  <div className="p-4 bg-amber-50 rounded-lg">
+                    <p className="text-sm text-amber-700 font-medium mb-1">Eligibility Summary:</p>
+                    <ul className="text-sm text-amber-600 space-y-1">
+                      {eligibility.minFollowers && <li>• Min {eligibility.minFollowers} followers</li>}
+                      {eligibility.minAccountAgeDays && <li>• Account at least {eligibility.minAccountAgeDays} days old</li>}
+                      {eligibility.minCastCount && <li>• Min {eligibility.minCastCount} total casts</li>}
+                      {eligibility.channelId && (
+                        <>
+                          <li>• Active in /{eligibility.channelId} channel</li>
+                          {eligibility.minChannelCasts && <li>  → Min {eligibility.minChannelCasts} casts in channel</li>}
+                          {eligibility.mustBeChannelMember && <li>  → Must be channel member</li>}
+                        </>
+                      )}
+                    </ul>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
           
           {/* Questions */}

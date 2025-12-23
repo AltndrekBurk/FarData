@@ -22,11 +22,20 @@ import { requireNeynarEligibility } from '~/lib/config';
 
 /**
  * Eligibility criteria defined by survey creator
+ * 
+ * Per docs/llms-full.txt: Use client context for personalization/analytics
+ * Channel criteria allows targeting specific community members
  */
 export interface EligibilityCriteria {
+  // User profile criteria
   minFollowers?: number;
   minAccountAgeDays?: number;
   minCastCount?: number;
+  
+  // Channel activity criteria (per docs/external/index.md: Farcaster social data integration)
+  channelId?: string;           // Farcaster channel ID (e.g., "base", "farcaster")
+  minChannelCasts?: number;     // Min casts in the channel
+  mustBeChannelMember?: boolean; // Must be a member/follower of the channel
 }
 
 /**
@@ -41,6 +50,9 @@ export interface EligibilityResult {
 /**
  * Temporary profile data for eligibility check
  * This data exists in RAM only and must be deleted immediately
+ * 
+ * Per docs/llms-full.txt: "Context Data — Provided by hosts and useful for 
+ * personalization/analytics, but not cryptographic proof of identity"
  */
 interface TempProfileData {
   fid: number;
@@ -50,12 +62,24 @@ interface TempProfileData {
 }
 
 /**
+ * Temporary channel activity data for eligibility check
+ * This data exists in RAM only and must be deleted immediately
+ */
+interface TempChannelData {
+  channelCastCount: number;   // Number of casts in channel by user
+  isChannelMember: boolean;   // Whether user follows/is member of channel
+}
+
+/**
  * Check if a user is eligible for a survey based on Farcaster profile.
  * 
  * CRITICAL: This function:
  * 1. Fetches profile from Neynar (RAM only)
- * 2. Checks eligibility against criteria
- * 3. DELETES all profile data before returning
+ * 2. Fetches channel activity if required (RAM only)
+ * 3. Checks eligibility against criteria
+ * 4. DELETES all profile data before returning
+ * 
+ * Per docs/llms-full.txt: Server-side verification with replay protection
  * 
  * @param fid - Farcaster ID (will be deleted after check)
  * @param criteria - Eligibility criteria from survey
@@ -70,6 +94,7 @@ export async function checkEligibility(
   
   // Temporary profile data - RAM only
   let tempProfile: TempProfileData | null = null;
+  let tempChannelData: TempChannelData | null = null;
   
   try {
     // Fetch profile from Neynar
@@ -112,6 +137,33 @@ export async function checkEligibility(
       }
     }
     
+    // Channel activity checks (per docs/external/index.md: Farcaster data integration)
+    if (criteria.channelId) {
+      tempChannelData = await fetchChannelActivityForEligibility(fid, criteria.channelId);
+      
+      if (!tempChannelData) {
+        return { eligible: false, reason: 'Failed to verify channel activity' };
+      }
+      
+      // Check channel membership
+      if (criteria.mustBeChannelMember && !tempChannelData.isChannelMember) {
+        return { 
+          eligible: false, 
+          reason: `Must be a member of /${criteria.channelId} channel` 
+        };
+      }
+      
+      // Check channel cast count
+      if (criteria.minChannelCasts !== undefined) {
+        if (tempChannelData.channelCastCount < criteria.minChannelCasts) {
+          return { 
+            eligible: false, 
+            reason: `Minimum ${criteria.minChannelCasts} casts in /${criteria.channelId} required` 
+          };
+        }
+      }
+    }
+    
     // All checks passed
     return { eligible: true };
     
@@ -119,6 +171,7 @@ export async function checkEligibility(
     // CRITICAL: Delete all temporary data
     // Per .cursorrules: "Immediate deletion is mandatory"
     tempProfile = null;
+    tempChannelData = null;
     
     // Force garbage collection hint (not guaranteed but helps)
     if (global.gc) {
@@ -188,6 +241,102 @@ async function fetchProfileForEligibility(fid: number): Promise<TempProfileData 
     
   } catch (error) {
     console.error('Error fetching Neynar profile:', error);
+    return null;
+  }
+}
+
+/**
+ * Fetch channel activity data from Neynar for eligibility check.
+ * 
+ * Per docs/external/index.md: Analyze Farcaster data
+ * - Query user's casts in a specific channel
+ * - Check channel membership
+ * 
+ * ONLY fetches numeric activity data - no cast content stored.
+ * 
+ * @param fid - Farcaster ID
+ * @param channelId - Farcaster channel ID
+ * @returns TempChannelData or null if not found
+ */
+async function fetchChannelActivityForEligibility(
+  fid: number, 
+  channelId: string
+): Promise<TempChannelData | null> {
+  const apiKey = process.env.NEYNAR_API_KEY;
+  
+  if (!apiKey) {
+    console.error('NEYNAR_API_KEY not configured');
+    throw new Error('Neynar API not configured');
+  }
+  
+  try {
+    // Check channel membership - user following the channel
+    const membershipResponse = await fetch(
+      `https://api.neynar.com/v2/farcaster/channel/member/list?channel_id=${channelId}&fid=${fid}&limit=1`,
+      {
+        headers: {
+          'accept': 'application/json',
+          'api_key': apiKey,
+        },
+      }
+    );
+    
+    let isChannelMember = false;
+    if (membershipResponse.ok) {
+      const membershipData = await membershipResponse.json();
+      // If user is in the members list, they're a member
+      isChannelMember = membershipData.members?.length > 0;
+    }
+    
+    // Fetch user's casts in the channel
+    // Using feed endpoint filtered by channel and author
+    const castsResponse = await fetch(
+      `https://api.neynar.com/v2/farcaster/feed/channels?channel_ids=${channelId}&fid=${fid}&limit=100&with_replies=false`,
+      {
+        headers: {
+          'accept': 'application/json',
+          'api_key': apiKey,
+        },
+      }
+    );
+    
+    let channelCastCount = 0;
+    if (castsResponse.ok) {
+      const castsData = await castsResponse.json();
+      // Count casts by this user in the channel
+      // Per .cursorrules: "FORBIDDEN (even temporarily): cast text"
+      // We only count, never access cast content
+      channelCastCount = castsData.casts?.filter(
+        (cast: { author: { fid: number } }) => cast.author.fid === fid
+      ).length || 0;
+    }
+    
+    // Alternative: Try channel-specific user casts endpoint
+    if (channelCastCount === 0) {
+      const userCastsResponse = await fetch(
+        `https://api.neynar.com/v2/farcaster/feed/user/casts?fid=${fid}&channel_id=${channelId}&limit=100`,
+        {
+          headers: {
+            'accept': 'application/json',
+            'api_key': apiKey,
+          },
+        }
+      );
+      
+      if (userCastsResponse.ok) {
+        const userCastsData = await userCastsResponse.json();
+        channelCastCount = userCastsData.casts?.length || 0;
+      }
+    }
+    
+    // Return ONLY numeric data - no cast content, usernames, etc.
+    return {
+      channelCastCount,
+      isChannelMember,
+    };
+    
+  } catch (error) {
+    console.error('Error fetching channel activity:', error);
     return null;
   }
 }

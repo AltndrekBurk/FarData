@@ -17,6 +17,7 @@ import {
   Answer,
   QuestionAnalytics,
   SurveyAnalytics,
+  ParticipantQualityStats,
 } from './schema';
 import { getSurvey, incrementResponseCount } from './surveys';
 
@@ -134,6 +135,9 @@ export async function markResponsePaid(
 /**
  * Get aggregated analytics for a survey.
  * NO per-user data is included.
+ * 
+ * Per .cursorrules: Only aggregated/anonymized data
+ * Companies see distribution + eligibility criteria applied, never individuals
  */
 export async function getSurveyAnalytics(surveyId: string): Promise<SurveyAnalytics | null> {
   const survey = await getSurvey(surveyId);
@@ -167,11 +171,20 @@ export async function getSurveyAnalytics(surveyId: string): Promise<SurveyAnalyt
     };
   });
   
+  // Build participant quality stats (aggregate only)
+  // Per .cursorrules: Companies see aggregated confidence, distribution, averages - never individuals
+  const participantQuality: ParticipantQualityStats = {
+    eligibilityCriteria: survey.eligibility || null,
+    totalParticipants: surveyResponses.length,
+    channelId: survey.eligibility?.channelId,
+  };
+  
   return {
     surveyId,
     responseCount: surveyResponses.length,
     completionRate: surveyResponses.length / survey.targetResponses,
     questionStats,
+    participantQuality,
   };
 }
 

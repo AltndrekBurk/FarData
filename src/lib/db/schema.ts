@@ -44,9 +44,15 @@ export type Question = z.infer<typeof QuestionSchema>;
 // =====================
 
 export const EligibilityCriteriaSchema = z.object({
+  // User profile criteria
   minFollowers: z.number().int().min(0).optional(),
   minAccountAgeDays: z.number().int().min(0).optional(),
   minCastCount: z.number().int().min(0).optional(),
+  
+  // Channel activity criteria (per docs/llms-full.txt: use client context for personalization)
+  channelId: z.string().min(1).optional(), // Farcaster channel ID (e.g., "base", "farcaster")
+  minChannelCasts: z.number().int().min(0).optional(), // Min casts in the channel
+  mustBeChannelMember: z.boolean().optional(), // Must be a member/follower of the channel
 });
 
 export type EligibilityCriteria = z.infer<typeof EligibilityCriteriaSchema>;
@@ -146,11 +152,29 @@ export interface QuestionAnalytics {
   optionDistribution: Record<string, number>; // optionId -> count
 }
 
+/**
+ * Aggregated participant quality stats (Phase 1)
+ * Per .cursorrules: Only aggregated/anonymized data, never tied to identity
+ * 
+ * NOTE: Confidence score will be stored in Phase 2
+ * For now, we only show eligibility requirements that were applied
+ */
+export interface ParticipantQualityStats {
+  // Eligibility criteria that was applied
+  eligibilityCriteria: EligibilityCriteria | null;
+  // Aggregate counts (not individual data)
+  totalParticipants: number;
+  // Channel activity (if channelId was set)
+  channelId?: string;
+}
+
 export interface SurveyAnalytics {
   surveyId: string;
   responseCount: number;
   completionRate: number; // responses / target
   questionStats: QuestionAnalytics[];
+  // Participant quality (aggregate only, per .cursorrules)
+  participantQuality?: ParticipantQualityStats;
 }
 
 // =====================

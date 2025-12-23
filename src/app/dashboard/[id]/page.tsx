@@ -276,6 +276,66 @@ export default function SurveyAnalyticsPage() {
           <div className="space-y-8">
             <SurveyStats survey={survey} analytics={analytics} />
             
+            {/* Participant Quality - Aggregate only per .cursorrules */}
+            {analytics.participantQuality && (
+              <div className="p-6 bg-white rounded-xl border border-gray-200">
+                <h2 className="text-lg font-semibold text-gray-900 mb-4 flex items-center gap-2">
+                  <span>👥</span> Participant Quality
+                </h2>
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                  <div className="p-4 bg-indigo-50 rounded-lg">
+                    <p className="text-sm text-indigo-600 font-medium">Total Participants</p>
+                    <p className="text-2xl font-bold text-indigo-900">
+                      {analytics.participantQuality.totalParticipants}
+                    </p>
+                  </div>
+                  
+                  {analytics.participantQuality.eligibilityCriteria && (
+                    <div className="p-4 bg-green-50 rounded-lg col-span-2">
+                      <p className="text-sm text-green-600 font-medium mb-2">Eligibility Criteria Applied</p>
+                      <ul className="text-sm text-green-700 space-y-1">
+                        {analytics.participantQuality.eligibilityCriteria.minFollowers && (
+                          <li>• Min {analytics.participantQuality.eligibilityCriteria.minFollowers} followers</li>
+                        )}
+                        {analytics.participantQuality.eligibilityCriteria.minAccountAgeDays && (
+                          <li>• Account min {analytics.participantQuality.eligibilityCriteria.minAccountAgeDays} days old</li>
+                        )}
+                        {analytics.participantQuality.eligibilityCriteria.minCastCount && (
+                          <li>• Min {analytics.participantQuality.eligibilityCriteria.minCastCount} casts</li>
+                        )}
+                        {analytics.participantQuality.eligibilityCriteria.channelId && (
+                          <>
+                            <li className="font-medium">• Channel: /{analytics.participantQuality.eligibilityCriteria.channelId}</li>
+                            {analytics.participantQuality.eligibilityCriteria.minChannelCasts && (
+                              <li className="ml-4">→ Min {analytics.participantQuality.eligibilityCriteria.minChannelCasts} channel casts</li>
+                            )}
+                            {analytics.participantQuality.eligibilityCriteria.mustBeChannelMember && (
+                              <li className="ml-4">→ Must be channel member</li>
+                            )}
+                          </>
+                        )}
+                      </ul>
+                    </div>
+                  )}
+                  
+                  {!analytics.participantQuality.eligibilityCriteria && (
+                    <div className="p-4 bg-gray-50 rounded-lg col-span-2">
+                      <p className="text-sm text-gray-500">No eligibility criteria applied</p>
+                      <p className="text-xs text-gray-400 mt-1">Open to all Farcaster users</p>
+                    </div>
+                  )}
+                </div>
+                
+                {/* Phase 2 Notice */}
+                <div className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded-lg">
+                  <p className="text-xs text-amber-700">
+                    📊 <strong>Coming in Phase 2:</strong> AI-powered confidence scores, 
+                    participant segmentation, and advanced analytics.
+                  </p>
+                </div>
+              </div>
+            )}
+            
             <div>
               <h2 className="text-xl font-semibold text-gray-900 mb-4">
                 Question Results
