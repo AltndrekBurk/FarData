@@ -46,6 +46,7 @@ export const CreateSurveySchema = z.object({
   poolAmount: z.string().regex(/^\d+\.?\d*$/), // ETH amount as string
   poolToken: z.enum(['ETH', 'USDC']).default('ETH'),
   targetResponses: z.number().int().min(1).max(10000),
+  ownerAddress: z.string().regex(/^0x[a-fA-F0-9]{40}$/), // Company wallet address
 });
 
 export type CreateSurveyInput = z.infer<typeof CreateSurveySchema>;
@@ -61,6 +62,7 @@ export interface Survey {
   currentResponses: number;
   status: SurveyStatus;
   paymentTxHash: string | null;
+  ownerAddress: string; // Company wallet address - for access control
   createdAt: Date;
   closedAt: Date | null;
 }

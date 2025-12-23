@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
+import { useAccount, useConnect } from 'wagmi';
+import { coinbaseWallet } from 'wagmi/connectors';
 import { Survey, SurveyAnalytics, SurveyStatus } from '~/lib/db/schema';
 import { SurveyStats } from '~/components/dashboard/SurveyStats';
 import { QuestionStats } from '~/components/dashboard/QuestionStats';
@@ -11,37 +13,62 @@ import { FundPool } from '~/components/survey/FundPool';
 /**
  * Survey analytics page.
  * Shows aggregated survey results for companies.
+ * Requires wallet connection and ownership verification.
  */
 export default function SurveyAnalyticsPage() {
   const params = useParams();
   const surveyId = params.id as string;
+  const { address, isConnected } = useAccount();
+  const { connect } = useConnect();
   
   const [survey, setSurvey] = useState<Survey | null>(null);
   const [analytics, setAnalytics] = useState<SurveyAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [isOwner, setIsOwner] = useState(false);
   
   const fetchData = async () => {
+    if (!address) {
+      setLoading(false);
+      return;
+    }
+    
     try {
       setLoading(true);
       
-      // Fetch survey and analytics in parallel
-      const [surveyRes, analyticsRes] = await Promise.all([
-        fetch(`/api/surveys/${surveyId}`),
-        fetch(`/api/surveys/${surveyId}/analytics`),
-      ]);
-      
+      // Fetch survey first
+      const surveyRes = await fetch(`/api/surveys/${surveyId}`);
       const surveyData = await surveyRes.json();
-      const analyticsData = await analyticsRes.json();
       
-      if (surveyData.success) {
-        setSurvey(surveyData.data);
-      } else {
+      if (!surveyData.success) {
         setError(surveyData.error);
+        setLoading(false);
+        return;
       }
+      
+      setSurvey(surveyData.data);
+      
+      // Check ownership
+      const surveyOwner = surveyData.data.ownerAddress?.toLowerCase();
+      const userAddress = address.toLowerCase();
+      
+      if (surveyOwner !== userAddress) {
+        setIsOwner(false);
+        setError('Unauthorized: You do not own this survey');
+        setLoading(false);
+        return;
+      }
+      
+      setIsOwner(true);
+      
+      // Fetch analytics with wallet address for auth
+      const analyticsRes = await fetch(`/api/surveys/${surveyId}/analytics?wallet=${address}`);
+      const analyticsData = await analyticsRes.json();
       
       if (analyticsData.success) {
         setAnalytics(analyticsData.data);
+      } else if (analyticsData.error) {
+        setError(analyticsData.error);
       }
     } catch (_err) {
       setError('Failed to load data');
@@ -51,9 +78,11 @@ export default function SurveyAnalyticsPage() {
   };
   
   useEffect(() => {
-    fetchData();
+    if (isConnected && address) {
+      fetchData();
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [surveyId]);
+  }, [surveyId, isConnected, address]);
   
   const handleFunded = async (txHash: string) => {
     try {
@@ -115,10 +144,59 @@ export default function SurveyAnalyticsPage() {
     }
   };
   
+  // Wallet not connected
+  if (!isConnected) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <div className="text-center p-8 bg-white rounded-xl border border-gray-200 max-w-md">
+          <div className="text-4xl mb-4">🔐</div>
+          <h2 className="text-xl font-bold text-gray-900 mb-2">
+            Connect Wallet
+          </h2>
+          <p className="text-gray-600 mb-6">
+            Connect your wallet to access survey analytics. Only the survey owner can view results.
+          </p>
+          <button
+            onClick={() => connect({ connector: coinbaseWallet({ appName: 'OGevent Survey' }) })}
+            className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+          >
+            Connect Wallet
+          </button>
+        </div>
+      </div>
+    );
+  }
+  
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
         <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+      </div>
+    );
+  }
+  
+  // Not owner - unauthorized
+  if (!isOwner && survey) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <div className="text-center p-8 bg-white rounded-xl border border-gray-200 max-w-md">
+          <div className="text-4xl mb-4">🚫</div>
+          <h2 className="text-xl font-bold text-gray-900 mb-2">
+            Unauthorized
+          </h2>
+          <p className="text-gray-600 mb-4">
+            You do not own this survey. Only the survey creator can view analytics.
+          </p>
+          <p className="text-sm text-gray-500 mb-6">
+            Connected: {address?.slice(0, 6)}...{address?.slice(-4)}
+          </p>
+          <Link
+            href="/dashboard"
+            className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 inline-block"
+          >
+            Back to Dashboard
+          </Link>
+        </div>
       </div>
     );
   }

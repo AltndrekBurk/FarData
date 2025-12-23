@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { v4 as uuidv4 } from 'uuid';
+import { useAccount, useConnect } from 'wagmi';
+import { coinbaseWallet } from 'wagmi/connectors';
 
 interface QuestionForm {
   id: string;
@@ -14,9 +16,12 @@ interface QuestionForm {
 /**
  * Create survey page.
  * Allows companies to create new surveys with questions.
+ * Requires wallet connection for ownership verification.
  */
 export default function CreateSurveyPage() {
   const router = useRouter();
+  const { address, isConnected } = useAccount();
+  const { connect } = useConnect();
   
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -68,6 +73,14 @@ export default function CreateSurveyPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
+    
+    // Require wallet connection
+    if (!isConnected || !address) {
+      connect({ connector: coinbaseWallet({ appName: 'OGevent Survey' }) });
+      setError('Please connect your wallet first');
+      return;
+    }
+    
     setIsSubmitting(true);
     
     try {
@@ -93,6 +106,7 @@ export default function CreateSurveyPage() {
           poolAmount,
           poolToken: 'ETH',
           targetResponses,
+          ownerAddress: address, // Owner wallet for access control
           questions: questions.map(q => ({
             id: q.id,
             text: q.text.trim(),
@@ -133,6 +147,33 @@ export default function CreateSurveyPage() {
         <h1 className="text-2xl font-bold text-gray-900 mt-4 mb-8">
           Create Survey
         </h1>
+        
+        {/* Wallet Connection Status */}
+        <div className="mb-6 p-4 bg-white border border-gray-200 rounded-xl">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="font-medium text-gray-900">Wallet Connection</h3>
+              <p className="text-sm text-gray-500">
+                {isConnected 
+                  ? `Connected: ${address?.slice(0, 6)}...${address?.slice(-4)}`
+                  : 'Connect wallet to create surveys'}
+              </p>
+            </div>
+            {!isConnected ? (
+              <button
+                type="button"
+                onClick={() => connect({ connector: coinbaseWallet({ appName: 'OGevent Survey' }) })}
+                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+              >
+                Connect Wallet
+              </button>
+            ) : (
+              <span className="px-3 py-1 bg-green-100 text-green-700 rounded-full text-sm">
+                ✓ Connected
+              </span>
+            )}
+          </div>
+        </div>
         
         {error && (
           <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700">

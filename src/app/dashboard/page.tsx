@@ -2,22 +2,34 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useAccount, useConnect } from 'wagmi';
+import { coinbaseWallet } from 'wagmi/connectors';
 import { Survey } from '~/lib/db/schema';
 import { SurveyCard } from '~/components/survey/SurveyCard';
 
 /**
  * Company dashboard page.
- * Shows all surveys created by the company.
+ * Shows all surveys created by the connected wallet.
+ * Requires wallet connection for access.
  */
 export default function DashboardPage() {
+  const { address, isConnected } = useAccount();
+  const { connect } = useConnect();
+  
   const [surveys, setSurveys] = useState<Survey[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   
   useEffect(() => {
     async function fetchSurveys() {
+      if (!address) {
+        setLoading(false);
+        return;
+      }
+      
       try {
-        const response = await fetch('/api/surveys');
+        // Fetch only surveys owned by this wallet
+        const response = await fetch(`/api/surveys?owner=${address}`);
         const data = await response.json();
         
         if (data.success) {
@@ -32,8 +44,35 @@ export default function DashboardPage() {
       }
     }
     
-    fetchSurveys();
-  }, []);
+    if (isConnected && address) {
+      fetchSurveys();
+    } else {
+      setLoading(false);
+    }
+  }, [isConnected, address]);
+  
+  // Wallet not connected
+  if (!isConnected) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <div className="text-center p-8 bg-white rounded-xl border border-gray-200 max-w-md">
+          <div className="text-4xl mb-4">🔐</div>
+          <h2 className="text-xl font-bold text-gray-900 mb-2">
+            Connect Wallet
+          </h2>
+          <p className="text-gray-600 mb-6">
+            Connect your wallet to access the company dashboard and manage your surveys.
+          </p>
+          <button
+            onClick={() => connect({ connector: coinbaseWallet({ appName: 'OGevent Survey' }) })}
+            className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+          >
+            Connect Wallet
+          </button>
+        </div>
+      </div>
+    );
+  }
   
   if (loading) {
     return (
@@ -49,7 +88,9 @@ export default function DashboardPage() {
         <div className="flex items-center justify-between mb-8">
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
-            <p className="text-gray-600 mt-1">Manage your surveys</p>
+            <p className="text-gray-600 mt-1">
+              Manage your surveys • {address?.slice(0, 6)}...{address?.slice(-4)}
+            </p>
           </div>
           <div className="flex gap-4">
             <Link

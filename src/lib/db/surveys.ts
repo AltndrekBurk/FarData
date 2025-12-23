@@ -27,6 +27,7 @@ const surveys: Map<string, Survey> = new Map();
 /**
  * Create a new survey.
  * Status starts as DRAFT.
+ * ownerAddress is required for access control.
  */
 export async function createSurvey(input: CreateSurveyInput): Promise<Survey> {
   const survey: Survey = {
@@ -40,6 +41,7 @@ export async function createSurvey(input: CreateSurveyInput): Promise<Survey> {
     currentResponses: 0,
     status: SurveyStatus.DRAFT,
     paymentTxHash: null,
+    ownerAddress: input.ownerAddress,
     createdAt: new Date(),
     closedAt: null,
   };
@@ -177,5 +179,26 @@ export function calculateRewardPerResponse(survey: Survey): string {
   const poolAmount = parseFloat(survey.poolAmount);
   const rewardPerResponse = poolAmount / survey.targetResponses;
   return rewardPerResponse.toFixed(18);
+}
+
+/**
+ * Check if an address owns a survey.
+ * Used for access control on dashboard.
+ */
+export async function isOwner(surveyId: string, address: string): Promise<boolean> {
+  const survey = surveys.get(surveyId);
+  if (!survey) return false;
+  return survey.ownerAddress.toLowerCase() === address.toLowerCase();
+}
+
+/**
+ * Get all surveys owned by an address.
+ * Used for company dashboard listing.
+ */
+export async function listSurveysByOwner(ownerAddress: string): Promise<Survey[]> {
+  const allSurveys = Array.from(surveys.values());
+  return allSurveys.filter(
+    s => s.ownerAddress.toLowerCase() === ownerAddress.toLowerCase()
+  );
 }
 

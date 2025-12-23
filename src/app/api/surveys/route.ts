@@ -12,15 +12,16 @@ import {
   ApiResponse,
   Survey,
 } from '~/lib/db/schema';
-import { createSurvey, listSurveys } from '~/lib/db/surveys';
+import { createSurvey, listSurveys, listSurveysByOwner } from '~/lib/db/surveys';
 import { requireFeature } from '~/lib/config';
 
 /**
  * GET /api/surveys
  * 
- * List all surveys.
+ * List surveys.
  * Query params:
  *   - status: Filter by status (DRAFT, PENDING_PAYMENT, ACTIVE, CLOSED)
+ *   - owner: Filter by owner wallet address (for company dashboard)
  */
 export async function GET(request: NextRequest): Promise<NextResponse<ApiResponse<Survey[]>>> {
   try {
@@ -28,13 +29,24 @@ export async function GET(request: NextRequest): Promise<NextResponse<ApiRespons
     
     const { searchParams } = new URL(request.url);
     const statusParam = searchParams.get('status');
+    const ownerParam = searchParams.get('owner');
     
-    let status: SurveyStatus | undefined;
-    if (statusParam && Object.values(SurveyStatus).includes(statusParam as SurveyStatus)) {
-      status = statusParam as SurveyStatus;
+    let surveys: Survey[];
+    
+    // If owner is specified, list only their surveys
+    if (ownerParam && /^0x[a-fA-F0-9]{40}$/.test(ownerParam)) {
+      surveys = await listSurveysByOwner(ownerParam);
+    } else {
+      // Public listing - only show ACTIVE surveys
+      let status: SurveyStatus | undefined;
+      if (statusParam && Object.values(SurveyStatus).includes(statusParam as SurveyStatus)) {
+        status = statusParam as SurveyStatus;
+      } else {
+        // Default to ACTIVE for public listing
+        status = SurveyStatus.ACTIVE;
+      }
+      surveys = await listSurveys(status);
     }
-    
-    const surveys = await listSurveys(status);
     
     return NextResponse.json({
       success: true,
