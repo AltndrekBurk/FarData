@@ -1,27 +1,54 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useAccount, useConnect, useDisconnect } from 'wagmi';
 import { coinbaseWallet } from 'wagmi/connectors';
 import { APP_NAME } from '~/lib/constants';
+import { useMiniAppContext } from './MiniAppReady';
 
 /**
  * Main App component with FarData themed welcome screen.
- * Shows user profile when connected, onboarding when not.
+ * 
+ * Per docs/llms-full.txt:
+ * - "Use client context: Prefill known fields (handle, pfp, address) from the client"
+ * - "Social-native UX: Apps run inside Base App with identity, smart wallet, and sharing built-in"
+ * 
+ * Shows user profile when in Mini App context or wallet connected.
  */
 export default function App() {
   const { address, isConnected } = useAccount();
   const { connect, isPending } = useConnect();
   const { disconnect } = useDisconnect();
   const [activeTab, setActiveTab] = useState<'participant' | 'company'>('participant');
+  
+  // Get Mini App context (user info from Base App)
+  const { context, isInMiniApp, isReady } = useMiniAppContext();
+  
+  // User info from Mini App context
+  const miniAppUser = context?.user;
+  const displayName = miniAppUser?.displayName || miniAppUser?.username;
+  const pfpUrl = miniAppUser?.pfpUrl;
+  const fid = miniAppUser?.fid;
 
   const formatAddress = (addr: string) => {
     return `${addr.slice(0, 6)}...${addr.slice(-4)}`;
   };
 
-  // Not connected - Show welcome screen
-  if (!isConnected) {
+  // Determine if user is "connected" (either via wallet or Mini App context)
+  const hasAccess = isConnected || (isInMiniApp && fid);
+
+  // Loading state while checking Mini App context
+  if (!isReady && !isConnected) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-indigo-950 via-purple-900 to-indigo-900 flex items-center justify-center">
+        <div className="animate-spin rounded-full h-8 w-8 border-2 border-white border-t-transparent"></div>
+      </div>
+    );
+  }
+
+  // Not connected and not in Mini App - Show welcome screen
+  if (!hasAccess) {
     return (
       <div className="min-h-screen bg-gradient-to-br from-indigo-950 via-purple-900 to-indigo-900 flex items-center justify-center p-4">
         <div className="w-full max-w-md">
@@ -109,6 +136,13 @@ export default function App() {
                 )}
               </button>
               
+              {/* Mini App hint */}
+              {!isInMiniApp && (
+                <p className="text-center text-gray-500 text-xs mt-4">
+                  Open in Base App for the best experience
+                </p>
+              )}
+              
               {/* Pagination dots (decorative) */}
               <div className="flex justify-center gap-2 mt-6">
                 <div className="w-2 h-2 rounded-full bg-indigo-600" />
@@ -128,7 +162,7 @@ export default function App() {
     );
   }
 
-  // Connected - Show profile dashboard
+  // Connected (via wallet or Mini App) - Show profile dashboard
   return (
     <div className="min-h-screen bg-gradient-to-br from-indigo-950 via-purple-900 to-indigo-900 p-4">
       <div className="max-w-4xl mx-auto">
@@ -145,35 +179,56 @@ export default function App() {
                 />
               ))}
             </div>
-            {/* Wallet badge */}
-            <div className="absolute right-4 top-1/2 -translate-y-1/2 px-3 py-1 bg-white/80 rounded-lg text-sm font-mono text-gray-700 border border-amber-200">
-              {formatAddress(address!)}
+            {/* Identity badge */}
+            <div className="absolute right-4 top-1/2 -translate-y-1/2 px-3 py-1 bg-white/80 rounded-lg text-sm font-mono text-gray-700 border border-amber-200 flex items-center gap-2">
+              {isInMiniApp && fid && (
+                <span className="text-purple-600">FID: {fid}</span>
+              )}
+              {address && (
+                <span>{formatAddress(address)}</span>
+              )}
             </div>
           </div>
           
           {/* Profile content */}
           <div className="p-6">
             <div className="flex items-center gap-4 mb-6">
-              {/* Avatar */}
-              <div className="w-16 h-16 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg">
-                <svg className="w-8 h-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                </svg>
-              </div>
+              {/* Avatar - use PFP from Mini App context if available */}
+              {pfpUrl ? (
+                <img 
+                  src={pfpUrl} 
+                  alt="Profile" 
+                  className="w-16 h-16 rounded-full shadow-lg object-cover border-2 border-indigo-200"
+                />
+              ) : (
+                <div className="w-16 h-16 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg">
+                  <svg className="w-8 h-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                  </svg>
+                </div>
+              )}
               
               <div className="flex-1">
                 <h2 className="text-2xl font-bold text-gray-900 font-serif">
-                  Welcome back!
+                  {displayName ? `Welcome, ${displayName}!` : 'Welcome back!'}
                 </h2>
                 <p className="text-gray-600">Ready to earn with {APP_NAME}?</p>
+                {isInMiniApp && (
+                  <span className="inline-flex items-center gap-1 text-xs text-purple-600 mt-1">
+                    <span className="w-2 h-2 rounded-full bg-purple-500"></span>
+                    Connected via Base App
+                  </span>
+                )}
               </div>
               
-              <button
-                onClick={() => disconnect()}
-                className="px-4 py-2 text-sm text-gray-500 hover:text-red-600 transition-colors"
-              >
-                Disconnect
-              </button>
+              {isConnected && (
+                <button
+                  onClick={() => disconnect()}
+                  className="px-4 py-2 text-sm text-gray-500 hover:text-red-600 transition-colors"
+                >
+                  Disconnect
+                </button>
+              )}
             </div>
             
             {/* Role Tabs */}
