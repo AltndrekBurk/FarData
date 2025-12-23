@@ -2,12 +2,16 @@
  * Feature flags for phased rollout.
  * 
  * This file contains all feature flags for the application.
- * FUTURE features are disabled but architecture supports them.
+ * 
+ * Per .cursorrules and ARCHITECTURE.md:
+ * - Phase 1 (MVP): Eligibility checks enabled
+ * - Phase 2: AI segmentation + cast themes
+ * - Phase 3: Scientific research extensions
  */
 
 export const FEATURES = {
   // =====================
-  // CURRENT - Active
+  // PHASE 1 - Active (MVP)
   // =====================
   
   /** Survey creation and management */
@@ -19,31 +23,33 @@ export const FEATURES = {
   /** Survey-level analytics */
   ANALYTICS: true,
   
-  // =====================
-  // FUTURE - Disabled
-  // =====================
-  
   /** 
    * Identity verification via SIWF
-   * When enabled: FID extraction on survey submit
+   * Phase 1: ENABLED - Required for eligibility checks
+   * FID is extracted on survey submit, used for eligibility, then DELETED
    */
-  IDENTITY: false,
+  IDENTITY: true,
   
   /** 
    * Neynar eligibility checking
-   * When enabled: Check followerCount, accountAge, castCount
+   * Phase 1: ENABLED - Check followerCount, accountAge, castCount
+   * Profile data is RAM-only, never stored
    */
-  NEYNAR_ELIGIBILITY: false,
+  NEYNAR_ELIGIBILITY: true,
+  
+  // =====================
+  // PHASE 2+ - Disabled
+  // =====================
   
   /** 
    * Neynar cast fetching for AI analysis
-   * When enabled: Fetch recent casts for theme extraction
+   * Phase 2: Fetch recent casts for theme extraction
    */
   NEYNAR_CASTS: false,
   
   /** 
    * AI-powered user segmentation
-   * When enabled: Claude categorizes users based on anonymous features
+   * Phase 2+: Claude categorizes users based on anonymous features
    */
   AI_SEGMENTATION: false,
 } as const;
@@ -85,19 +91,25 @@ export function requireIdentity(): void {
 }
 
 /**
- * Guard for Neynar-related features.
- * Neynar features depend on IDENTITY being enabled.
+ * Guard for Neynar eligibility features.
+ * Requires both IDENTITY and NEYNAR_ELIGIBILITY.
  */
-export function requireNeynar(): void {
+export function requireNeynarEligibility(): void {
   requireFeature('IDENTITY');
-  // At least one Neynar feature must be enabled
-  if (!FEATURES.NEYNAR_ELIGIBILITY && !FEATURES.NEYNAR_CASTS) {
-    throw new Error('No Neynar features are enabled');
-  }
+  requireFeature('NEYNAR_ELIGIBILITY');
 }
 
 /**
- * Guard for AI segmentation.
+ * Guard for Neynar cast features (Phase 2+).
+ * Neynar cast features depend on IDENTITY being enabled.
+ */
+export function requireNeynarCasts(): void {
+  requireFeature('IDENTITY');
+  requireFeature('NEYNAR_CASTS');
+}
+
+/**
+ * Guard for AI segmentation (Phase 2+).
  * AI requires both identity and Neynar casts.
  */
 export function requireAI(): void {
@@ -105,4 +117,3 @@ export function requireAI(): void {
   requireFeature('NEYNAR_CASTS');
   requireFeature('AI_SEGMENTATION');
 }
-

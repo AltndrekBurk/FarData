@@ -11,6 +11,7 @@ import {
   Survey, 
   SurveyStatus, 
   CreateSurveyInput,
+  EligibilityCriteria,
 } from './schema';
 
 // =====================
@@ -28,6 +29,7 @@ const surveys: Map<string, Survey> = new Map();
  * Create a new survey.
  * Status starts as DRAFT.
  * ownerAddress is required for access control.
+ * eligibility criteria is optional (Phase 1).
  */
 export async function createSurvey(input: CreateSurveyInput): Promise<Survey> {
   const survey: Survey = {
@@ -42,6 +44,7 @@ export async function createSurvey(input: CreateSurveyInput): Promise<Survey> {
     status: SurveyStatus.DRAFT,
     paymentTxHash: null,
     ownerAddress: input.ownerAddress,
+    eligibility: input.eligibility || null,
     createdAt: new Date(),
     closedAt: null,
   };
@@ -55,6 +58,14 @@ export async function createSurvey(input: CreateSurveyInput): Promise<Survey> {
  */
 export async function getSurvey(id: string): Promise<Survey | null> {
   return surveys.get(id) || null;
+}
+
+/**
+ * Get eligibility criteria for a survey.
+ */
+export async function getSurveyEligibility(id: string): Promise<EligibilityCriteria | null> {
+  const survey = surveys.get(id);
+  return survey?.eligibility || null;
 }
 
 /**
@@ -201,4 +212,3 @@ export async function listSurveysByOwner(ownerAddress: string): Promise<Survey[]
     s => s.ownerAddress.toLowerCase() === ownerAddress.toLowerCase()
   );
 }
-

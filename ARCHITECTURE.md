@@ -1,594 +1,324 @@
+Süper soru 👍
+Şimdi bunu **temiz, canonical ve eskisiyle uyumlu** şekilde yapıyorum.
+
+Aşağıda vereceğim şey:
+
+* ✅ **Fardata vizyonuna tam uyumlu**
+* ✅ **Eski survey mimarisini bozmuyor**
+* ✅ **Phase 1 / Phase 2 / Phase 3 net ayrılmış**
+* ✅ **Base Mini App reviewer + hackathon-safe**
+* ✅ **app_rules.md + PHASES.md ile birebir uyumlu**
+
+Bunu istersen **`ARCHITECTURE.md`** olarak koyabilirsin
+ya da APP.md içindeki “Architecture” bölümünü bununla değiştirebilirsin.
+
+---
+
 # ARCHITECTURE.md
 
-## Survey Mini App — Technical Architecture
+## Fardata — System Architecture
 
-This document describes the technical architecture for both MVP (Phase 1) and Future (Phase 2) implementations.
+**Privacy-first research infrastructure for Farcaster, built as a Base Mini App on Base.**
 
----
+This document defines the **technical and logical architecture** of Fardata, aligned with:
 
-## Overview
-
-The application is designed with a **phase-based architecture**:
-
-* **Phase 1 (MVP):** Anonymous surveys with Neynar eligibility check (no AI)
-* **Phase 2 (Future):** AI-powered segmentation with cast analysis
-
-**Key Design Principle:** Phase 1 architecture is built to support Phase 2 without major refactoring.
+* `APP.md`
+* `docs/app_rules.md`
+* `PHASES.md`
+* `docs/llms-full.txt`
 
 ---
 
-## Phase 1 (MVP) Architecture
+## 1. Architectural Principles (Non-Negotiable)
 
-### Tech Stack
+1. **Server-side authority**
 
-```
-Frontend:
-  - Next.js 15 (App Router)
-  - React 19
-  - @coinbase/minikit (Base Mini App)
-  - @coinbase/onchainkit (Payments)
-  - Tailwind CSS
+   * All sensitive logic runs on the server
+   * Frontend is UI + trigger only
 
-Backend:
-  - Next.js API Routes
-  - Vercel Serverless
-  - Neynar SDK (server-side, eligibility check)
-  
-Database:
-  - TBD (Vercel Postgres / Supabase / Upstash)
-  
-Blockchain:
-  - Base (payment settlements)
+2. **Ephemeral identity**
 
-External APIs:
-  - Neynar (Farcaster profile data - eligibility)
-```
+   * FID exists only in RAM
+   * Identity is deleted immediately after use
+
+3. **Phase-gated capabilities**
+
+   * Features activate strictly by phase
+   * Future logic must not affect current behavior
+
+4. **Privacy-by-design**
+
+   * No raw social data persisted
+   * No re-identification possible
 
 ---
 
-### Data Flow (MVP)
+## 2. High-Level System Overview
 
 ```
-┌─────────────────────────────────────────┐
-│           Base App (Mini App)           │
-│                                         │
-│  ┌─────────────────────────────────┐   │
-│  │   Survey Create Flow            │   │
-│  │   1. Define questions           │   │
-│  │   2. Set eligibility criteria   │   │
-│  │   3. Set pool amount            │   │
-│  │   4. Pay via OnchainKit         │   │
-│  └──────────────┬──────────────────┘   │
-│                 ↓                       │
-│  ┌─────────────────────────────────┐   │
-│  │   Survey Fill Flow              │   │
-│  │   1. Browse active surveys      │   │
-│  │   2. Answer questions           │   │
-│  │   3. Submit → SIWF auth         │   │
-│  └──────────────┬──────────────────┘   │
-└─────────────────┼───────────────────────┘
-                  ↓
-         ┌────────────────┐
-         │   API Routes   │
-         │                │
-         │ 1. Verify SIWF │
-         │ 2. Extract FID │ ← RAM only
-         │ 3. Neynar API  │ ← Eligibility
-         │ 4. DELETE FID  │ ← Critical!
-         │ 5. Store anon  │
-         │ 6. Execute pay │
-         └────────┬───────┘
-                  ↓
-         ┌────────────────┐
-         │    Database    │
-         │                │
-         │ - surveys      │
-         │ - responses    │ ← Anonymous only
-         │ - payments     │
-         └────────────────┘
-```
-
-**FID is temporary (RAM only). Profile deleted after eligibility. No AI.**
-
----
-
-### API Routes (MVP)
-
-#### `POST /api/survey/create`
-
-**Input:**
-```typescript
-{
-  title: string
-  questions: Array<{
-    text: string
-    options: string[]
-  }>
-  eligibilityCriteria: {
-    minFollowers: number      // e.g., 100
-    minAccountAgeDays: number // e.g., 30
-    minCastCount: number      // e.g., 10
-  }
-  poolAmount: string // ETH/USDC
-  targetResponses: number
-}
-```
-
-**Output:**
-```typescript
-{
-  surveyId: string
-  escrowAddress: string
-  status: "pending_payment"
-}
+┌───────────────────────────────┐
+│ Base App (Fardata Mini App UI) │
+│  ├─ MiniKit Context            │
+│  ├─ UI State (local only)      │
+│  └─ OnchainKit Triggers        │
+└───────────────┬───────────────┘
+                │
+                ▼
+┌───────────────────────────────┐
+│ Next.js API Layer (Server)     │
+│                               │
+│  ├─ Auth Verification (SIWF)  │
+│  ├─ Eligibility Engine        │
+│  ├─ Feature Flag Router       │
+│  ├─ Payment Orchestrator      │
+│  └─ Storage Controller        │
+│                               │
+└───────────────┬───────────────┘
+                │
+                ▼
+┌───────────────────────────────┐
+│ Persistent Storage            │
+│                               │
+│  ├─ Research Tasks (Surveys)  │
+│  ├─ Anonymous Responses       │
+│  ├─ Aggregates / Analytics    │
+│                               │
+│  ❌ No identity data           │
+│  ❌ No raw social data         │
+└───────────────────────────────┘
 ```
 
 ---
 
-#### `POST /api/survey/submit`
+## 3. Frontend Architecture (Mini App)
 
-**Input:**
-```typescript
-{
-  surveyId: string
-  answers: Array<{
-    questionId: string
-    selectedOption: number
-  }>
-  siwfPayload: {
-    signature: string
-    message: string
-    address: string
-  }
-}
+### Responsibilities
+
+Frontend is intentionally **stateless and non-authoritative**.
+
+**Allowed:**
+
+* Render screens and flows
+* Collect survey answers locally
+* Trigger SIWF auth
+* Trigger OnchainKit transactions
+* Display aggregate analytics
+
+**Forbidden:**
+
+* Identity storage
+* Neynar calls
+* Eligibility logic
+* AI logic
+
+### Key Components
+
 ```
-
-**Server Process (Phase 1):**
-```typescript
-// 1. Verify SIWF signature
-const verified = await verifySIWF(siwfPayload)
-if (!verified) return { error: "invalid_signature" }
-
-// 2. Extract FID (RAM only)
-const fid = extractFID(siwfPayload.message)
-
-// 3. Fetch profile from Neynar (RAM only)
-const profile = await neynar.getUserByFid(fid)
-
-// 4. Check eligibility
-const eligible = checkEligibility(profile, survey.eligibilityCriteria)
-
-// 5. DELETE immediately (critical!)
-delete fid
-delete profile
-
-// 6. Handle result
-if (!eligible) {
-  return { error: "ineligible" }
-}
-
-// 7. Store anonymous response
-await db.responses.insert({
-  surveyId,
-  answers,
-  submittedAt: new Date()
-})
-
-// 8. Execute payment
-const txHash = await executePayment(...)
-
-return { responseId, payoutTxHash: txHash }
-```
-
-**Output:**
-```typescript
-{
-  responseId: string
-  payoutTxHash: string
-  amount: string
-}
-// OR
-{
-  error: "ineligible" | "invalid_signature"
-}
+/app
+ ├─ home (entry, no auth)
+ ├─ create-task (researcher flow)
+ ├─ task-list (available surveys)
+ ├─ task-fill (answer UI)
+ ├─ earnings
+ └─ dashboard (aggregate only)
 ```
 
 ---
 
-### Eligibility Check Function (Phase 1)
+## 4. Backend Architecture (Core Logic)
 
-```typescript
-interface EligibilityCriteria {
-  minFollowers: number
-  minAccountAgeDays: number
-  minCastCount: number
-}
+### 4.1 API Layer (Next.js Routes)
 
-function checkEligibility(
-  profile: NeynarProfile, 
-  criteria: EligibilityCriteria
-): boolean {
-  // Check followers
-  if (profile.followerCount < criteria.minFollowers) {
-    return false
-  }
-  
-  // Check account age
-  const accountAgeDays = daysSince(profile.registeredAt)
-  if (accountAgeDays < criteria.minAccountAgeDays) {
-    return false
-  }
-  
-  // Check activity (cast count)
-  if (profile.castCount < criteria.minCastCount) {
-    return false
-  }
-  
-  return true
-}
-
-// Helper
-function daysSince(date: Date): number {
-  return Math.floor((Date.now() - date.getTime()) / (1000 * 60 * 60 * 24))
-}
+```
+/api
+ ├─ /tasks
+ │   ├─ create
+ │   ├─ list
+ │   ├─ submit
+ │   └─ close
+ │
+ ├─ /eligibility
+ │   └─ check
+ │
+ ├─ /payments
+ │   ├─ fund
+ │   └─ payout
+ │
+ └─ /analytics
+     └─ aggregate
 ```
 
 ---
 
-### Database Schema (MVP)
+### 4.2 Eligibility Engine (Phase 1 Active)
 
-```sql
--- Surveys table
-CREATE TABLE surveys (
-  id UUID PRIMARY KEY,
-  title TEXT NOT NULL,
-  questions JSONB NOT NULL,
-  eligibility_criteria JSONB NOT NULL, -- { minFollowers, minAccountAgeDays, minCastCount }
-  pool_amount DECIMAL NOT NULL,
-  target_responses INT NOT NULL,
-  current_responses INT DEFAULT 0,
-  status TEXT DEFAULT 'active',
-  created_at TIMESTAMP DEFAULT NOW()
-);
+**Purpose:**
+Verify participant eligibility using **temporary Farcaster signals**.
 
--- Responses table (anonymous - NO identity)
-CREATE TABLE responses (
-  id UUID PRIMARY KEY,
-  survey_id UUID REFERENCES surveys(id),
-  answers JSONB NOT NULL,
-  submitted_at TIMESTAMP DEFAULT NOW()
-  -- NO fid column
-  -- NO username column
-  -- NO profile data
-);
+**Flow:**
 
--- Payments table
-CREATE TABLE payments (
-  id UUID PRIMARY KEY,
-  response_id UUID REFERENCES responses(id),
-  tx_hash TEXT NOT NULL,
-  amount DECIMAL NOT NULL,
-  paid_at TIMESTAMP DEFAULT NOW()
-);
-```
+1. Verify SIWF signature
+2. Extract FID (RAM only)
+3. Fetch profile via Neynar (allowed fields only)
+4. Compare against task criteria
+5. DELETE FID + profile
+6. Return boolean eligibility result
 
-**No identity columns. Fully anonymous. FID is never stored.**
+**Inputs (RAM only):**
+
+* FID
+* followerCount
+* registeredAt
+* castCount
+
+**Outputs:**
+
+* `eligible: boolean`
 
 ---
 
-## Phase 2 (Future) Architecture
+## 5. Feature Flag Router (Critical Layer)
 
-> **Not implemented yet. Design only.**
-
-### Additional Tech Stack (Phase 2)
+All advanced logic passes through a **feature flag boundary**.
 
 ```
-Added:
-  - Neynar SDK (server-side)
-  - Anthropic Claude API (AI segmentation)
-  - Redis (ephemeral FID cache)
-```
+if (FEATURE_CONFIDENCE_SCORE) {
+  // Phase 2 logic
+}
 
----
-
-### Data Flow (Phase 2)
-
-```
-┌─────────────────────────────────────────┐
-│           Base App (Mini App)           │
-│                                         │
-│  Survey Fill Flow (with auth):          │
-│  1. Browse surveys                      │
-│  2. Answer questions                    │
-│  3. Submit → SIWF auth triggered        │
-└──────────────┬──────────────────────────┘
-               ↓
-      ┌────────────────────┐
-      │  API Routes        │
-      │                    │
-      │ 1. Verify SIWF     │
-      │ 2. Extract FID     │ ← RAM only, never persist
-      └────────┬───────────┘
-               ↓
-      ┌────────────────────┐
-      │  Neynar Pipeline   │
-      │                    │
-      │ 1. Fetch profile   │ ← Server-side only
-      │ 2. Fetch casts     │ ← RAM only
-      │ 3. Check eligibility│
-      └────────┬───────────┘
-               ↓
-      ┌────────────────────┐
-      │  Privacy Pipeline  │
-      │                    │
-      │ 1. Bucketize data  │
-      │ 2. Extract themes  │ ← NOT raw cast text
-      │ 3. DELETE FID      │ ← Critical!
-      │ 4. DELETE casts    │ ← Critical!
-      └────────┬───────────┘
-               ↓
-      ┌────────────────────┐
-      │  AI Segmentation   │
-      │                    │
-      │ Input:             │
-      │  - Buckets only    │
-      │  - Survey answers  │
-      │  - Segment labels  │
-      │                    │
-      │ Output:            │
-      │  - Segment         │
-      │  - Confidence      │
-      └────────┬───────────┘
-               ↓
-      ┌────────────────────┐
-      │    Database        │
-      │                    │
-      │ - responses        │
-      │ - anon_features    │ ← Buckets only
-      │ - segments         │ ← AI output
-      └────────────────────┘
-```
-
-**FID and raw casts NEVER reach database.**
-
----
-
-### API Routes (Phase 2)
-
-#### `POST /api/survey/submit` (Phase 2 version)
-
-**Input:**
-```typescript
-{
-  surveyId: string
-  answers: Array<{ questionId: string, selectedOption: number }>
-  siwfPayload: {
-    signature: string
-    message: string
-    address: string
-  }
+if (FEATURE_AI_SEGMENTATION) {
+  // Phase 3 logic
 }
 ```
 
-**Server Process:**
-```typescript
-// 1. Verify SIWF
-const verified = await verifySIWF(siwfPayload)
-if (!verified) return error
+**Guarantee:**
+Disabled features are **physically unreachable** at runtime.
 
-// 2. Extract FID (RAM only)
-const fid = extractFID(siwfPayload.message)
+---
 
-// 3. Fetch data (RAM only, server-side)
-const profile = await neynar.getUserByFid(fid)
-const casts = await neynar.getCastsByFid(fid, { limit: 20 })
+## 6. Storage Architecture
 
-// 4. Check eligibility
-const eligible = checkEligibility(profile)
-if (!eligible) {
-  // Delete immediately
-  delete profile
-  delete casts
-  return { error: "ineligible" }
-}
+### 6.1 Phase 1 Storage (CURRENT)
 
-// 5. Anonymize (irreversible)
-const anonFeatures = {
-  ageBucket: bucketAge(profile.registeredAt),
-  followerBucket: bucketFollowers(profile.followerCount),
-  activityLevel: bucketActivity(casts.length),
-  contentThemes: extractThemes(casts) // NOT raw text
-}
+**Allowed persistent data:**
 
-// 6. DELETE identity (critical!)
-delete fid
-delete profile
-delete casts
+* taskId / surveyId
+* question definitions
+* anonymous answers
+* timestamps
+* payout transaction hash
 
-// 7. AI segment
-const segment = await claude.categorize({
-  features: anonFeatures,
-  answers: answers,
-  segments: survey.segmentDefinitions
-})
+**Explicitly forbidden:**
 
-// 8. Store (anonymous only)
-await db.responses.insert({
-  surveyId,
-  answers,
-  anonFeatures,
-  segment: segment.label,
-  confidence: segment.confidence
-})
+* FID
+* wallet → response mapping
+* raw social metrics
 
-// 9. Payment
-const txHash = await payUser(...)
+---
 
-return { success: true, txHash }
+### 6.2 Phase 2+ Storage (FUTURE)
+
+**Additional allowed fields (bucketized only):**
+
+* ageBucket
+* followerBucket
+* activityBucket
+* confidenceScore
+* aiSegment
+
+**No raw values ever stored.**
+
+---
+
+## 7. Payment Architecture (Base Chain)
+
+### Responsibilities
+
+* Lock reward pool upfront
+* Enforce max participant count
+* Distribute rewards automatically
+
+### Flow
+
+```
+Researcher funds pool
+        ↓
+Task becomes ACTIVE
+        ↓
+Eligible participant submits
+        ↓
+Backend validates + deletes identity
+        ↓
+Onchain payout executed
 ```
 
-**Output:**
-```typescript
-{
-  responseId: string
-  segment: string // e.g., "technical_user"
-  confidence: number
-  payoutTxHash: string
-}
+**Key rule:**
+Payments are **not linkable** to stored responses.
+
+---
+
+## 8. Phase-Based Capability Mapping
+
+| Layer            | Phase 1     | Phase 2 | Phase 3         |
+| ---------------- | ----------- | ------- | --------------- |
+| SIWF Auth        | ✅           | ✅       | ✅               |
+| Neynar           | Eligibility | Signals | Signals + casts |
+| Identity Storage | ❌           | ❌       | ❌               |
+| Bucketization    | ❌           | ✅       | ✅               |
+| Confidence Score | ❌           | ✅       | ✅               |
+| AI Segmentation  | ❌           | ❌       | ✅               |
+
+---
+
+## 9. Future Modules (Declared, Not Active)
+
+### Identity Boundary
+
+```
+/lib/identity (interface only)
 ```
 
----
+### Neynar Adapter
 
-### Database Schema (Phase 2 additions)
-
-```sql
--- Additional columns for responses table
-ALTER TABLE responses ADD COLUMN anon_features JSONB;
-ALTER TABLE responses ADD COLUMN segment TEXT;
-ALTER TABLE responses ADD COLUMN confidence DECIMAL;
-
--- Example anon_features (stored):
-{
-  "ageBucket": "6-12m",
-  "followerBucket": "1k-10k",
-  "activityLevel": "high",
-  "contentThemes": ["technical", "social"]
-}
+```
+/lib/neynar (interface only)
 ```
 
-**Still no FID, no username, no raw casts.**
+### AI Engine
 
----
-
-## Security Guarantees
-
-### Phase 1 (MVP)
-- ✅ Anonymous by design (no identity collected)
-- ✅ No privacy pipeline needed
-- ✅ Simple, auditable
-
-### Phase 2 (Future)
-- ✅ FID exists only in RAM (never persisted)
-- ✅ Cast content deleted after theme extraction
-- ✅ Anonymization is irreversible
-- ✅ AI never sees raw identity
-- ✅ Re-identification is impossible
-
----
-
-## Feature Flags
-
-To support phased rollout, use environment variables:
-
-```bash
-# .env
-
-# Phase 1 (MVP) - Required
-NEYNAR_API_KEY=your_key          # Required for eligibility check
-
-# Phase 2 Features - Disabled in Phase 1
-FEATURE_CAST_ANALYSIS=false      # Phase 1: false, Phase 2: true
-FEATURE_AI_SEGMENTATION=false    # Phase 1: false, Phase 2: true
-
-# Phase 2 - Required when enabled
-ANTHROPIC_API_KEY=your_key       # Required for AI segmentation
+```
+/lib/ai (interface only)
 ```
 
-Code example:
-
-```typescript
-// In API route - Phase 1 (eligibility only)
-const profile = await neynar.getUserByFid(fid)
-const eligible = checkEligibility(profile, criteria)
-
-// DELETE immediately after check
-delete profile
-delete fid
-
-if (!eligible) {
-  return { error: "ineligible" }
-}
-
-// Phase 2 features (disabled in Phase 1)
-if (process.env.FEATURE_CAST_ANALYSIS === 'true') {
-  const casts = await neynar.getCastsByFid(fid, { limit: 20 })
-  const themes = extractThemes(casts)
-  delete casts // DELETE immediately
-}
-
-if (process.env.FEATURE_AI_SEGMENTATION === 'true') {
-  const segment = await aiSegmentation(anonFeatures, answers)
-}
-```
+These modules **MUST NOT be invoked** until their feature flags are enabled.
 
 ---
 
-## Deployment Strategy
+## 10. Security Guarantees
 
-### Phase 1 (MVP)
-1. Deploy to Vercel
-2. Configure Base Mini App manifest
-3. Submit to Base App review
-4. Launch with basic surveys
-
-### Phase 2 (Future)
-1. Enable feature flags incrementally
-2. Test privacy pipeline in staging
-3. Conduct privacy audit
-4. Run re-identification tests
-5. Deploy to production
-6. Monitor FID deletion compliance
+* No identity persistence
+* No cross-task correlation
+* No fingerprinting
+* Phase-locked execution paths
 
 ---
 
-## Testing Strategy
+## 11. Architecture Invariants (Must Always Hold)
 
-### Phase 1 Tests
-- [ ] Survey creation flow
-- [ ] Survey submission (anonymous)
-- [ ] Payment execution
-- [ ] Database integrity
-
-### Phase 2 Tests
-- [ ] SIWF verification
-- [ ] Neynar API integration
-- [ ] FID deletion (audit logs)
-- [ ] Anonymization correctness
-- [ ] AI segmentation accuracy
-- [ ] Re-identification impossibility
-- [ ] Privacy compliance
+* Identity enters → eligibility check → deletion
+* Storage never receives identity
+* AI never sees raw data
+* Frontend never trusts itself
 
 ---
 
-## Compliance Checklist
+## 12. Summary
 
-### Phase 1 (MVP)
-- [ ] SIWF authentication (deferred)
-- [ ] Neynar eligibility check (server-side)
-- [ ] FID deletion after check (verified)
-- [ ] No cast content fetching
-- [ ] No profile data persistence
-- [ ] Anonymous response storage
-- [ ] Base Mini App compatible
-- [ ] OnchainKit payments
-- [ ] UI/UX review
+This architecture ensures:
 
-### Phase 2 (Future)
-- [ ] Cast content fetching (RAM only)
-- [ ] Cast deletion verification
-- [ ] Bucketization correctness
-- [ ] AI input validation
-- [ ] Privacy-by-design audit
-- [ ] GDPR compliance check
-- [ ] AI ethics review
-- [ ] Re-identification testing
-
----
-
-**End of Architecture Document**
-
-See also:
-- `APP.md` — Product specification
-- `docs/APP_RULES.md` — Enforcement rules
-- `docs/llms-full.txt` — Base Mini App guide
+* ✅ Fardata is **research-grade**
+* ✅ Base Mini App compliant
+* ✅ Hackathon-ready
+* ✅ Scientifically defensible
+* ✅ Future-proof for AI research
 

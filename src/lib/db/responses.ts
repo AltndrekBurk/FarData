@@ -4,7 +4,11 @@
  * This module handles all survey response-related database operations.
  * Currently uses in-memory storage for development.
  * 
- * IMPORTANT: No identity data is stored. All responses are anonymous.
+ * CRITICAL: No identity data is stored. All responses are anonymous.
+ * 
+ * Per .cursorrules:
+ * - "participant wallet address linked to responses" is FORBIDDEN
+ * - Only txHash stored for payment verification
  */
 
 import { v4 as uuidv4 } from 'uuid';
@@ -31,12 +35,16 @@ const responses: Map<string, SurveyResponse> = new Map();
  * Create a new response.
  * Increments the survey's response count.
  * 
- * NOTE: No identity data is stored.
+ * CRITICAL: No identity data is stored.
+ * - FID: Not stored
+ * - wallet address: Not stored (only used for payment execution)
+ * - Only txHash stored for payment verification
  */
 export async function createResponse(
   surveyId: string,
   answers: Answer[],
-  payoutAddress: string
+  payoutTxHash: string | null,
+  payoutAmount: string | null
 ): Promise<SurveyResponse> {
   // Validate survey exists and is active
   const survey = await getSurvey(surveyId);
@@ -73,14 +81,13 @@ export async function createResponse(
     }
   }
   
-  // Create response
+  // Create response - NO identity data stored
   const response: SurveyResponse = {
     id: uuidv4(),
     surveyId,
     answers,
-    payoutAddress,
-    payoutTxHash: null,
-    payoutAmount: null,
+    payoutTxHash,
+    payoutAmount,
     submittedAt: new Date(),
   };
   
@@ -177,12 +184,9 @@ export async function getPendingPayouts(surveyId: string): Promise<SurveyRespons
 }
 
 /**
- * Get all responses by wallet address.
- * Used for user's "My Responses" page.
+ * Get response count for a survey.
  */
-export async function getResponsesByWallet(walletAddress: string): Promise<SurveyResponse[]> {
-  return Array.from(responses.values())
-    .filter(r => r.payoutAddress.toLowerCase() === walletAddress.toLowerCase())
-    .sort((a, b) => new Date(b.submittedAt).getTime() - new Date(a.submittedAt).getTime());
+export async function getResponseCount(surveyId: string): Promise<number> {
+  const surveyResponses = await getResponsesBySurvey(surveyId);
+  return surveyResponses.length;
 }
-

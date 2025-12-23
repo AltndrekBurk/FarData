@@ -1,223 +1,129 @@
 'use client';
 
-import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useAccount, useConnect } from 'wagmi';
-import { coinbaseWallet } from 'wagmi/connectors';
-import { SurveyResponse } from '~/lib/db/schema';
-
-/**
- * Extended response with survey info
- */
-interface ResponseWithSurvey extends SurveyResponse {
-  surveyTitle: string;
-  surveyPoolToken: 'ETH' | 'USDC';
-  rewardAmount: string;
-}
 
 /**
  * My Surveys / My Earnings page.
- * Shows all surveys completed by the connected wallet.
+ * 
+ * Per .cursorrules:
+ * - "participant wallet address linked to responses" is FORBIDDEN
+ * - Responses are stored anonymously without identity
+ * 
+ * This page explains the privacy-first approach.
+ * Users can track their earnings via transaction hashes on Base.
  */
 export default function MySurveysPage() {
-  const { address, isConnected } = useAccount();
-  const { connect } = useConnect();
-  
-  const [responses, setResponses] = useState<ResponseWithSurvey[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  
-  // Calculate totals
-  const totalEarned = responses
-    .filter(r => r.payoutTxHash)
-    .reduce((sum, r) => sum + parseFloat(r.rewardAmount), 0);
-  
-  const pendingEarnings = responses
-    .filter(r => !r.payoutTxHash)
-    .reduce((sum, r) => sum + parseFloat(r.rewardAmount), 0);
-  
-  useEffect(() => {
-    async function fetchResponses() {
-      if (!address) {
-        setLoading(false);
-        return;
-      }
-      
-      try {
-        const response = await fetch(`/api/responses?wallet=${address}`);
-        const data = await response.json();
-        
-        if (data.success) {
-          setResponses(data.data);
-        } else {
-          setError(data.error);
-        }
-      } catch (_err) {
-        setError('Failed to load responses');
-      } finally {
-        setLoading(false);
-      }
-    }
-    
-    if (isConnected && address) {
-      fetchResponses();
-    } else {
-      setLoading(false);
-    }
-  }, [isConnected, address]);
-  
-  // Wallet not connected
-  if (!isConnected) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-gray-50">
-        <div className="text-center p-8 bg-white rounded-xl border border-gray-200 max-w-md">
-          <div className="text-4xl mb-4">📊</div>
-          <h2 className="text-xl font-bold text-gray-900 mb-2">
-            Connect Wallet
-          </h2>
-          <p className="text-gray-600 mb-6">
-            Connect your wallet to view your completed surveys and earnings.
-          </p>
-          <button
-            onClick={() => connect({ connector: coinbaseWallet({ appName: 'OGevent Survey' }) })}
-            className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-          >
-            Connect Wallet
-          </button>
-        </div>
-      </div>
-    );
-  }
-  
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-      </div>
-    );
-  }
-  
   return (
-    <div className="min-h-screen bg-gray-50">
-      <div className="max-w-4xl mx-auto px-4 py-8">
+    <div className="min-h-screen bg-gradient-to-br from-indigo-950 via-purple-900 to-indigo-900 p-4">
+      <div className="max-w-2xl mx-auto py-8">
         {/* Header */}
         <div className="flex items-center justify-between mb-8">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-900">My Surveys</h1>
-            <p className="text-gray-600 mt-1">
-              {address?.slice(0, 6)}...{address?.slice(-4)}
-            </p>
-          </div>
+          <h1 className="text-2xl font-bold text-white font-serif">My Earnings</h1>
           <Link
             href="/"
-            className="px-4 py-2 text-gray-600 hover:text-gray-900"
+            className="px-4 py-2 text-indigo-200 hover:text-white transition-colors"
           >
             ← Home
           </Link>
         </div>
         
-        {/* Stats Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
-          <div className="p-6 bg-white rounded-xl border border-gray-200">
-            <div className="text-sm text-gray-500 mb-1">Completed Surveys</div>
-            <div className="text-2xl font-bold text-gray-900">{responses.length}</div>
+        {/* Privacy First Card */}
+        <div className="bg-amber-50 rounded-3xl border-4 border-amber-100 p-8 text-center">
+          <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center">
+            <svg className="w-10 h-10 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+            </svg>
           </div>
           
-          <div className="p-6 bg-white rounded-xl border border-gray-200">
-            <div className="text-sm text-gray-500 mb-1">Total Earned</div>
-            <div className="text-2xl font-bold text-green-600">
-              {totalEarned.toFixed(6)} ETH
-            </div>
+          <h2 className="text-2xl font-bold text-gray-900 mb-4 font-serif">
+            Privacy First Design
+          </h2>
+          
+          <p className="text-gray-600 mb-6 leading-relaxed">
+            FarData is built with <span className="font-semibold text-indigo-600">complete privacy</span> in mind. 
+            Your survey responses are stored <span className="font-semibold">anonymously</span> — 
+            we never link your wallet address or Farcaster identity to your answers.
+          </p>
+          
+          <div className="bg-indigo-50 rounded-2xl p-6 mb-6 text-left">
+            <h3 className="font-semibold text-gray-900 mb-3">What this means:</h3>
+            <ul className="space-y-3 text-gray-600">
+              <li className="flex items-start gap-3">
+                <span className="text-green-500 mt-0.5">✓</span>
+                <span>Your Farcaster identity (FID) is used only for eligibility verification, then <span className="font-medium">immediately deleted</span></span>
+              </li>
+              <li className="flex items-start gap-3">
+                <span className="text-green-500 mt-0.5">✓</span>
+                <span>Your wallet address is used only to send your reward, then <span className="font-medium">never stored</span></span>
+              </li>
+              <li className="flex items-start gap-3">
+                <span className="text-green-500 mt-0.5">✓</span>
+                <span>No one — including companies — can see which surveys you completed</span>
+              </li>
+              <li className="flex items-start gap-3">
+                <span className="text-green-500 mt-0.5">✓</span>
+                <span>Your rewards are sent directly to your wallet on Base</span>
+              </li>
+            </ul>
           </div>
           
-          <div className="p-6 bg-white rounded-xl border border-gray-200">
-            <div className="text-sm text-gray-500 mb-1">Pending Earnings</div>
-            <div className="text-2xl font-bold text-yellow-600">
-              {pendingEarnings.toFixed(6)} ETH
-            </div>
+          <div className="bg-amber-100/50 rounded-2xl p-6 mb-6 text-left">
+            <h3 className="font-semibold text-gray-900 mb-3">Track Your Earnings:</h3>
+            <p className="text-gray-600 mb-3">
+              After completing a survey, you'll receive a transaction hash. 
+              Use it to track your payment on Base:
+            </p>
+            <a
+              href="https://basescan.org"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-white rounded-xl text-indigo-600 hover:bg-indigo-50 transition-colors font-medium"
+            >
+              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+              </svg>
+              View on BaseScan
+            </a>
           </div>
+          
+          <Link
+            href="/surveys"
+            className="inline-flex items-center justify-center gap-2 px-8 py-4 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-2xl font-semibold hover:shadow-lg transition-all"
+          >
+            Browse Surveys
+            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
+            </svg>
+          </Link>
         </div>
         
-        {/* Error */}
-        {error && (
-          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700">
-            {error}
-          </div>
-        )}
-        
-        {/* Responses List */}
-        {responses.length === 0 ? (
-          <div className="text-center py-12 bg-white rounded-xl border border-gray-200">
-            <div className="text-gray-400 text-6xl mb-4">📝</div>
-            <h2 className="text-xl font-medium text-gray-900 mb-2">
-              No Surveys Completed
-            </h2>
-            <p className="text-gray-600 mb-6">
-              Complete surveys to earn rewards
+        {/* Why Privacy Matters */}
+        <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-5 text-center">
+            <div className="text-3xl mb-2">🔒</div>
+            <h3 className="font-medium text-white mb-1">No Tracking</h3>
+            <p className="text-sm text-indigo-200">
+              Your identity is never linked to your responses
             </p>
-            <Link
-              href="/surveys"
-              className="px-6 py-3 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700 inline-block"
-            >
-              Browse Surveys
-            </Link>
           </div>
-        ) : (
-          <div className="space-y-4">
-            <h2 className="text-lg font-semibold text-gray-900">Survey History</h2>
-            
-            {responses.map((response) => (
-              <div
-                key={response.id}
-                className="p-6 bg-white rounded-xl border border-gray-200"
-              >
-                <div className="flex items-start justify-between">
-                  <div>
-                    <h3 className="font-medium text-gray-900">
-                      {response.surveyTitle}
-                    </h3>
-                    <p className="text-sm text-gray-500 mt-1">
-                      Completed on {new Date(response.submittedAt).toLocaleDateString()}
-                    </p>
-                    <p className="text-sm text-gray-500">
-                      {response.answers.length} questions answered
-                    </p>
-                  </div>
-                  
-                  <div className="text-right">
-                    <div className="text-lg font-semibold text-gray-900">
-                      {response.rewardAmount} {response.surveyPoolToken}
-                    </div>
-                    {response.payoutTxHash ? (
-                      <span className="inline-flex items-center px-2 py-1 rounded-full text-xs bg-green-100 text-green-700 mt-1">
-                        ✓ Paid
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center px-2 py-1 rounded-full text-xs bg-yellow-100 text-yellow-700 mt-1">
-                        ⏳ Pending
-                      </span>
-                    )}
-                  </div>
-                </div>
-                
-                {response.payoutTxHash && (
-                  <div className="mt-4 pt-4 border-t border-gray-100">
-                    <a
-                      href={`https://basescan.org/tx/${response.payoutTxHash}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-sm text-blue-600 hover:underline"
-                    >
-                      View Transaction →
-                    </a>
-                  </div>
-                )}
-              </div>
-            ))}
+          
+          <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-5 text-center">
+            <div className="text-3xl mb-2">🗑️</div>
+            <h3 className="font-medium text-white mb-1">Instant Deletion</h3>
+            <p className="text-sm text-indigo-200">
+              FID & wallet deleted after each survey
+            </p>
           </div>
-        )}
+          
+          <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-5 text-center">
+            <div className="text-3xl mb-2">⚡</div>
+            <h3 className="font-medium text-white mb-1">Direct Payments</h3>
+            <p className="text-sm text-indigo-200">
+              Rewards sent straight to your wallet
+            </p>
+          </div>
+        </div>
       </div>
     </div>
   );
 }
-

@@ -440,4 +440,3 @@ If **any rule** in this document is violated:
 
 **End of Rules — No Exceptions**
 
-**Current Phase: 1 (MVP) — Neynar eligibility enabled, AI/casts disabled.**

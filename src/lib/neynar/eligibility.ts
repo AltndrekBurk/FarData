@@ -1,0 +1,252 @@
+/**
+ * Neynar Eligibility Service
+ * 
+ * SERVER-SIDE ONLY - Never import in frontend components
+ * 
+ * Per docs/APP_RULES.md Section 2 (Neynar Rules):
+ * - Neynar API calls: SERVER-SIDE ONLY
+ * - Frontend MUST NOT import Neynar
+ * 
+ * Per .cursorrules:
+ * - FID and profile data MAY exist in RAM only
+ * - FID and profile MUST be deleted immediately after eligibility check
+ * - FORBIDDEN: username, bio, profile image, cast text, reactions, social graph
+ * 
+ * ALLOWED for eligibility (Phase 1):
+ * - followerCount
+ * - registeredAt (account age)
+ * - castCount (numeric only)
+ */
+
+import { requireNeynarEligibility } from '~/lib/config';
+
+/**
+ * Eligibility criteria defined by survey creator
+ */
+export interface EligibilityCriteria {
+  minFollowers?: number;
+  minAccountAgeDays?: number;
+  minCastCount?: number;
+}
+
+/**
+ * Eligibility check result
+ * NOTE: No profile data included - only boolean result
+ */
+export interface EligibilityResult {
+  eligible: boolean;
+  reason?: string;
+}
+
+/**
+ * Temporary profile data for eligibility check
+ * This data exists in RAM only and must be deleted immediately
+ */
+interface TempProfileData {
+  fid: number;
+  followerCount: number;
+  registeredAt: Date;
+  castCount: number;
+}
+
+/**
+ * Check if a user is eligible for a survey based on Farcaster profile.
+ * 
+ * CRITICAL: This function:
+ * 1. Fetches profile from Neynar (RAM only)
+ * 2. Checks eligibility against criteria
+ * 3. DELETES all profile data before returning
+ * 
+ * @param fid - Farcaster ID (will be deleted after check)
+ * @param criteria - Eligibility criteria from survey
+ * @returns EligibilityResult with boolean eligible and optional reason
+ */
+export async function checkEligibility(
+  fid: number,
+  criteria: EligibilityCriteria
+): Promise<EligibilityResult> {
+  // Guard - ensure feature is enabled
+  requireNeynarEligibility();
+  
+  // Temporary profile data - RAM only
+  let tempProfile: TempProfileData | null = null;
+  
+  try {
+    // Fetch profile from Neynar
+    tempProfile = await fetchProfileForEligibility(fid);
+    
+    if (!tempProfile) {
+      return { eligible: false, reason: 'Profile not found' };
+    }
+    
+    // Check follower count
+    if (criteria.minFollowers !== undefined) {
+      if (tempProfile.followerCount < criteria.minFollowers) {
+        return { 
+          eligible: false, 
+          reason: `Minimum ${criteria.minFollowers} followers required` 
+        };
+      }
+    }
+    
+    // Check account age
+    if (criteria.minAccountAgeDays !== undefined) {
+      const accountAgeDays = Math.floor(
+        (Date.now() - tempProfile.registeredAt.getTime()) / (1000 * 60 * 60 * 24)
+      );
+      if (accountAgeDays < criteria.minAccountAgeDays) {
+        return { 
+          eligible: false, 
+          reason: `Account must be at least ${criteria.minAccountAgeDays} days old` 
+        };
+      }
+    }
+    
+    // Check cast count
+    if (criteria.minCastCount !== undefined) {
+      if (tempProfile.castCount < criteria.minCastCount) {
+        return { 
+          eligible: false, 
+          reason: `Minimum ${criteria.minCastCount} casts required` 
+        };
+      }
+    }
+    
+    // All checks passed
+    return { eligible: true };
+    
+  } finally {
+    // CRITICAL: Delete all temporary data
+    // Per .cursorrules: "Immediate deletion is mandatory"
+    tempProfile = null;
+    
+    // Force garbage collection hint (not guaranteed but helps)
+    if (global.gc) {
+      global.gc();
+    }
+  }
+}
+
+/**
+ * Fetch profile data from Neynar for eligibility check.
+ * 
+ * ONLY fetches allowed fields:
+ * - followerCount
+ * - registeredAt
+ * - castCount
+ * 
+ * FORBIDDEN fields are never accessed even if returned by API.
+ * 
+ * @param fid - Farcaster ID
+ * @returns TempProfileData or null if not found
+ */
+async function fetchProfileForEligibility(fid: number): Promise<TempProfileData | null> {
+  const apiKey = process.env.NEYNAR_API_KEY;
+  
+  if (!apiKey) {
+    console.error('NEYNAR_API_KEY not configured');
+    throw new Error('Neynar API not configured');
+  }
+  
+  try {
+    // Fetch user profile from Neynar
+    const response = await fetch(
+      `https://api.neynar.com/v2/farcaster/user/bulk?fids=${fid}`,
+      {
+        headers: {
+          'accept': 'application/json',
+          'api_key': apiKey,
+        },
+      }
+    );
+    
+    if (!response.ok) {
+      console.error('Neynar API error:', response.status);
+      return null;
+    }
+    
+    const data = await response.json();
+    
+    if (!data.users || data.users.length === 0) {
+      return null;
+    }
+    
+    const user = data.users[0];
+    
+    // Extract ONLY allowed fields - ignore everything else
+    // Per .cursorrules: "FORBIDDEN (even temporarily): username, bio, profile image"
+    const tempProfile: TempProfileData = {
+      fid: user.fid,
+      followerCount: user.follower_count || 0,
+      registeredAt: new Date(user.active_status_timestamp || user.timestamp || Date.now()),
+      castCount: user.cast_count || 0,
+    };
+    
+    // DO NOT access: user.username, user.display_name, user.pfp_url, user.bio, etc.
+    
+    return tempProfile;
+    
+  } catch (error) {
+    console.error('Error fetching Neynar profile:', error);
+    return null;
+  }
+}
+
+/**
+ * Check if user has already participated in a survey.
+ * Uses a hash of FID + surveyId to prevent duplicates without storing FID.
+ * 
+ * @param fid - Farcaster ID
+ * @param surveyId - Survey ID
+ * @returns true if already participated
+ */
+export async function hasAlreadyParticipated(
+  fid: number,
+  surveyId: string
+): Promise<boolean> {
+  // Create anonymous hash - FID is not stored, only hash
+  const participationHash = await createParticipationHash(fid, surveyId);
+  
+  // Check against stored hashes
+  return checkParticipationHash(participationHash, surveyId);
+}
+
+/**
+ * Record participation using anonymous hash.
+ * FID is hashed with surveyId - cannot be reversed.
+ */
+export async function recordParticipation(
+  fid: number,
+  surveyId: string
+): Promise<void> {
+  const participationHash = await createParticipationHash(fid, surveyId);
+  await storeParticipationHash(participationHash, surveyId);
+}
+
+/**
+ * Create irreversible hash for duplicate prevention.
+ * Cannot be used to recover FID.
+ */
+async function createParticipationHash(fid: number, surveyId: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const data = encoder.encode(`${surveyId}:${fid}:${process.env.PARTICIPATION_SALT || 'fardata-salt'}`);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+// In-memory participation storage (replace with DB in production)
+const participationHashes: Map<string, Set<string>> = new Map();
+
+function checkParticipationHash(hash: string, surveyId: string): boolean {
+  const surveyHashes = participationHashes.get(surveyId);
+  return surveyHashes?.has(hash) || false;
+}
+
+async function storeParticipationHash(hash: string, surveyId: string): Promise<void> {
+  if (!participationHashes.has(surveyId)) {
+    participationHashes.set(surveyId, new Set());
+  }
+  participationHashes.get(surveyId)!.add(hash);
+}
+

@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useAccount, useConnect } from 'wagmi';
+import { useSignIn } from '@farcaster/auth-kit';
 import { Survey, Answer } from '~/lib/db/schema';
 import { SurveyForm } from '~/components/survey/SurveyForm';
 import { coinbaseWallet } from 'wagmi/connectors';
@@ -10,20 +11,38 @@ import { coinbaseWallet } from 'wagmi/connectors';
 /**
  * Survey detail and participation page.
  * 
- * Flow:
- * 1. User views survey questions
- * 2. User fills in answers
- * 3. User clicks submit -> wallet connect triggered
- * 4. Wallet address used for payout
- * 5. Anonymous response stored
+ * Per docs/llms-full.txt (Deferred Authentication):
+ * - Let users explore and reach first value before prompting to connect
+ * - Gate only when action requires identity
+ * 
+ * Per .cursorrules (Payment Flow):
+ * 1. User submits survey
+ * 2. Verify wallet signature (RAM)
+ * 3. Check eligibility via FID (RAM)
+ * 4. Execute payment to wallet
+ * 5. DELETE wallet + FID from RAM
+ * 6. Store ONLY: surveyId, answers, timestamp, txHash
  */
 export default function SurveyDetailPage() {
   const params = useParams();
   const router = useRouter();
   const surveyId = params.id as string;
   
+  // Wallet connection
   const { address, isConnected } = useAccount();
   const { connect } = useConnect();
+  
+  // SIWF authentication
+  const {
+    signIn,
+    isSuccess: siwfSuccess,
+    data: siwfData,
+    isPolling,
+    url: siwfUrl,
+  } = useSignIn({
+    onSuccess: ({ fid }) => console.log('SIWF success, FID:', fid),
+    onError: (error) => console.error('SIWF error:', error),
+  });
   
   const [survey, setSurvey] = useState<Survey | null>(null);
   const [loading, setLoading] = useState(true);
@@ -31,6 +50,7 @@ export default function SurveyDetailPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [pendingAnswers, setPendingAnswers] = useState<Answer[] | null>(null);
   const [submitted, setSubmitted] = useState(false);
+  const [authStep, setAuthStep] = useState<'none' | 'wallet' | 'siwf' | 'submitting'>('none');
   
   // Fetch survey details
   useEffect(() => {
@@ -44,7 +64,7 @@ export default function SurveyDetailPage() {
         } else {
           setError(data.error);
         }
-      } catch (_err) {
+      } catch {
         setError('Failed to load survey');
       } finally {
         setLoading(false);
@@ -54,25 +74,54 @@ export default function SurveyDetailPage() {
     fetchSurvey();
   }, [surveyId]);
   
-  // Submit when wallet is connected
+  // Handle form submission - triggers auth flow
+  const handleFormSubmit = useCallback((answers: Answer[]) => {
+    setPendingAnswers(answers);
+    setError(null);
+    
+    if (!isConnected) {
+      // Step 1: Connect wallet
+      setAuthStep('wallet');
+      connect({ connector: coinbaseWallet({ appName: 'FarData Survey' }) });
+    } else if (!siwfSuccess) {
+      // Step 2: Sign In With Farcaster
+      setAuthStep('siwf');
+      signIn();
+    } else if (address && siwfData) {
+      // Step 3: Submit
+      setAuthStep('submitting');
+      submitResponse(answers, address, siwfData);
+    }
+  }, [isConnected, siwfSuccess, address, siwfData, connect, signIn]);
+  
+  // Continue flow when wallet connects
   useEffect(() => {
-    if (pendingAnswers && isConnected && address) {
-      submitResponse(pendingAnswers, address);
+    if (pendingAnswers && authStep === 'wallet' && isConnected) {
+      setAuthStep('siwf');
+      signIn();
+    }
+  }, [isConnected, authStep, pendingAnswers, signIn]);
+  
+  // Continue flow when SIWF completes
+  useEffect(() => {
+    if (pendingAnswers && authStep === 'siwf' && siwfSuccess && address && siwfData) {
+      setAuthStep('submitting');
+      submitResponse(pendingAnswers, address, siwfData);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isConnected, address, pendingAnswers]);
+  }, [siwfSuccess, siwfData, authStep]);
   
-  const handleFormSubmit = (answers: Answer[]) => {
-    if (!isConnected) {
-      // Store answers and trigger wallet connect
-      setPendingAnswers(answers);
-      connect({ connector: coinbaseWallet({ appName: 'OGevent Survey' }) });
-    } else if (address) {
-      submitResponse(answers, address);
+  const submitResponse = async (
+    answers: Answer[], 
+    payoutAddress: string,
+    siwf: { message?: string; signature?: string; nonce?: string }
+  ) => {
+    if (!siwf.message || !siwf.signature || !siwf.nonce) {
+      setError('SIWF authentication incomplete');
+      setAuthStep('none');
+      return;
     }
-  };
-  
-  const submitResponse = async (answers: Answer[], payoutAddress: string) => {
+    
     setIsSubmitting(true);
     setError(null);
     
@@ -83,6 +132,9 @@ export default function SurveyDetailPage() {
         body: JSON.stringify({
           answers,
           payoutAddress,
+          siwfMessage: siwf.message,
+          siwfSignature: siwf.signature,
+          siwfNonce: siwf.nonce,
         }),
       });
       
@@ -91,11 +143,14 @@ export default function SurveyDetailPage() {
       if (data.success) {
         setSubmitted(true);
         setPendingAnswers(null);
+        setAuthStep('none');
       } else {
         setError(data.error);
+        setAuthStep('none');
       }
-    } catch (_err) {
+    } catch {
       setError('Failed to submit response');
+      setAuthStep('none');
     } finally {
       setIsSubmitting(false);
     }
@@ -103,20 +158,20 @@ export default function SurveyDetailPage() {
   
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-indigo-950 via-purple-900 to-indigo-900">
+        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-white"></div>
       </div>
     );
   }
   
   if (error && !survey) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
-        <div className="text-center">
-          <p className="text-red-600 mb-4">{error}</p>
+      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-indigo-950 via-purple-900 to-indigo-900">
+        <div className="text-center bg-white/10 p-8 rounded-2xl backdrop-blur-sm">
+          <p className="text-red-300 mb-4">{error}</p>
           <button 
             onClick={() => router.push('/surveys')}
-            className="px-4 py-2 bg-blue-600 text-white rounded-lg"
+            className="px-4 py-2 bg-white text-indigo-900 rounded-lg font-medium"
           >
             Back to Surveys
           </button>
@@ -135,18 +190,21 @@ export default function SurveyDetailPage() {
     ).toFixed(6);
     
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="max-w-md mx-auto text-center p-8">
+      <div className="min-h-screen bg-gradient-to-br from-indigo-950 via-purple-900 to-indigo-900 flex items-center justify-center p-4">
+        <div className="max-w-md mx-auto text-center bg-amber-50 p-8 rounded-3xl border-4 border-amber-100">
           <div className="text-6xl mb-4">🎉</div>
-          <h1 className="text-2xl font-bold text-gray-900 mb-2">
+          <h1 className="text-2xl font-bold text-gray-900 mb-2 font-serif">
             Response Submitted!
           </h1>
           <p className="text-gray-600 mb-6">
-            Your reward of {rewardAmount} {survey.poolToken} will be sent to your wallet.
+            Your reward of <span className="font-bold text-indigo-600">{rewardAmount} {survey.poolToken}</span> will be sent to your wallet.
+          </p>
+          <p className="text-sm text-gray-500 mb-6">
+            🔒 Your identity has been verified and deleted. Only your anonymous answers are stored.
           </p>
           <button
             onClick={() => router.push('/surveys')}
-            className="px-6 py-3 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700"
+            className="px-6 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl font-medium hover:shadow-lg transition-all"
           >
             Browse More Surveys
           </button>
@@ -157,10 +215,10 @@ export default function SurveyDetailPage() {
   
   if (survey.status !== 'ACTIVE') {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="max-w-md mx-auto text-center p-8">
+      <div className="min-h-screen bg-gradient-to-br from-indigo-950 via-purple-900 to-indigo-900 flex items-center justify-center p-4">
+        <div className="max-w-md mx-auto text-center bg-amber-50 p-8 rounded-3xl border-4 border-amber-100">
           <div className="text-6xl mb-4">🔒</div>
-          <h1 className="text-2xl font-bold text-gray-900 mb-2">
+          <h1 className="text-2xl font-bold text-gray-900 mb-2 font-serif">
             Survey Not Available
           </h1>
           <p className="text-gray-600 mb-6">
@@ -168,7 +226,7 @@ export default function SurveyDetailPage() {
           </p>
           <button
             onClick={() => router.push('/surveys')}
-            className="px-6 py-3 bg-blue-600 text-white rounded-lg font-medium hover:bg-blue-700"
+            className="px-6 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl font-medium"
           >
             Browse Active Surveys
           </button>
@@ -182,55 +240,107 @@ export default function SurveyDetailPage() {
   ).toFixed(6);
   
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-gradient-to-br from-indigo-950 via-purple-900 to-indigo-900">
       <div className="max-w-2xl mx-auto px-4 py-8">
         {/* Header */}
         <div className="mb-8">
           <button
             onClick={() => router.push('/surveys')}
-            className="text-gray-600 hover:text-gray-900 mb-4 inline-flex items-center"
+            className="text-indigo-200 hover:text-white mb-4 inline-flex items-center"
           >
             ← Back to Surveys
           </button>
           
-          <h1 className="text-2xl font-bold text-gray-900 mb-2">
-            {survey.title}
-          </h1>
-          
-          {survey.description && (
-            <p className="text-gray-600">{survey.description}</p>
-          )}
-          
-          <div className="mt-4 flex items-center gap-4 text-sm">
-            <span className="px-3 py-1 bg-green-100 text-green-700 rounded-full">
-              Reward: {rewardAmount} {survey.poolToken}
-            </span>
-            <span className="text-gray-500">
-              {survey.currentResponses} / {survey.targetResponses} responses
-            </span>
+          <div className="bg-amber-50 rounded-3xl border-4 border-amber-100 p-6">
+            <h1 className="text-2xl font-bold text-gray-900 mb-2 font-serif">
+              {survey.title}
+            </h1>
+            
+            {survey.description && (
+              <p className="text-gray-600">{survey.description}</p>
+            )}
+            
+            <div className="mt-4 flex flex-wrap items-center gap-3">
+              <span className="px-4 py-2 bg-gradient-to-r from-green-500 to-emerald-600 text-white rounded-full text-sm font-medium">
+                💰 {rewardAmount} {survey.poolToken}
+              </span>
+              <span className="px-4 py-2 bg-indigo-100 text-indigo-700 rounded-full text-sm">
+                📊 {survey.currentResponses} / {survey.targetResponses}
+              </span>
+              {survey.eligibility && (
+                <span className="px-4 py-2 bg-amber-100 text-amber-700 rounded-full text-sm">
+                  ✓ Eligibility Required
+                </span>
+              )}
+            </div>
+            
+            {/* Eligibility Info */}
+            {survey.eligibility && (
+              <div className="mt-4 p-4 bg-amber-100/50 rounded-xl">
+                <h3 className="font-medium text-gray-900 mb-2">Requirements:</h3>
+                <ul className="text-sm text-gray-600 space-y-1">
+                  {survey.eligibility.minFollowers && (
+                    <li>• Minimum {survey.eligibility.minFollowers} followers</li>
+                  )}
+                  {survey.eligibility.minAccountAgeDays && (
+                    <li>• Account at least {survey.eligibility.minAccountAgeDays} days old</li>
+                  )}
+                  {survey.eligibility.minCastCount && (
+                    <li>• Minimum {survey.eligibility.minCastCount} casts</li>
+                  )}
+                </ul>
+              </div>
+            )}
           </div>
         </div>
         
+        {/* Auth Step Indicator */}
+        {authStep !== 'none' && (
+          <div className="mb-6 p-4 bg-white/10 backdrop-blur-sm rounded-xl text-white">
+            <div className="flex items-center gap-3">
+              <div className="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent"></div>
+              {authStep === 'wallet' && 'Connecting wallet...'}
+              {authStep === 'siwf' && (
+                <div>
+                  <p>Sign In With Farcaster...</p>
+                  {siwfUrl && isPolling && (
+                    <p className="text-sm text-indigo-200 mt-1">
+                      Scan the QR code in Warpcast to verify your identity
+                    </p>
+                  )}
+                </div>
+              )}
+              {authStep === 'submitting' && 'Submitting response...'}
+            </div>
+          </div>
+        )}
+        
         {/* Error message */}
         {error && (
-          <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-lg text-red-700">
+          <div className="mb-6 p-4 bg-red-500/20 border border-red-400 rounded-xl text-red-200">
             {error}
           </div>
         )}
         
         {/* Survey form */}
-        <SurveyForm
-          survey={survey}
-          onSubmit={handleFormSubmit}
-          isSubmitting={isSubmitting}
-        />
+        <div className="bg-amber-50 rounded-3xl border-4 border-amber-100 p-6">
+          <SurveyForm
+            survey={survey}
+            onSubmit={handleFormSubmit}
+            isSubmitting={isSubmitting || authStep !== 'none'}
+          />
+        </div>
         
-        {/* Info */}
-        <p className="mt-6 text-sm text-gray-500 text-center">
-          Your responses are anonymous. We only collect your wallet address for reward payout.
-        </p>
+        {/* Privacy Info */}
+        <div className="mt-6 p-4 bg-white/10 backdrop-blur-sm rounded-xl">
+          <h3 className="font-medium text-white mb-2">🔒 Privacy First</h3>
+          <p className="text-sm text-indigo-200">
+            Your Farcaster identity is verified for eligibility only. 
+            After verification, your FID is immediately deleted. 
+            Only your anonymous answers and transaction hash are stored.
+          </p>
+        </div>
       </div>
     </div>
   );
 }
-

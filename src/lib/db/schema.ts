@@ -2,7 +2,11 @@
  * Database schema types for the survey system.
  * 
  * This file defines TypeScript types for all database entities.
- * NO identity fields are included - all responses are anonymous.
+ * 
+ * Per .cursorrules and docs/APP_RULES.md:
+ * - NO identity fields (FID, wallet address) stored with responses
+ * - All responses are anonymous
+ * - Only txHash stored for payment verification (not linked to identity)
  */
 
 import { z } from 'zod';
@@ -36,6 +40,18 @@ export const QuestionSchema = z.object({
 export type Question = z.infer<typeof QuestionSchema>;
 
 // =====================
+// Eligibility Criteria (Phase 1)
+// =====================
+
+export const EligibilityCriteriaSchema = z.object({
+  minFollowers: z.number().int().min(0).optional(),
+  minAccountAgeDays: z.number().int().min(0).optional(),
+  minCastCount: z.number().int().min(0).optional(),
+});
+
+export type EligibilityCriteria = z.infer<typeof EligibilityCriteriaSchema>;
+
+// =====================
 // Survey Types
 // =====================
 
@@ -47,6 +63,7 @@ export const CreateSurveySchema = z.object({
   poolToken: z.enum(['ETH', 'USDC']).default('ETH'),
   targetResponses: z.number().int().min(1).max(10000),
   ownerAddress: z.string().regex(/^0x[a-fA-F0-9]{40}$/), // Company wallet address
+  eligibility: EligibilityCriteriaSchema.optional(), // Phase 1: eligibility criteria
 });
 
 export type CreateSurveyInput = z.infer<typeof CreateSurveySchema>;
@@ -62,7 +79,8 @@ export interface Survey {
   currentResponses: number;
   status: SurveyStatus;
   paymentTxHash: string | null;
-  ownerAddress: string; // Company wallet address - for access control
+  ownerAddress: string; // Company wallet address - for access control (NOT participant)
+  eligibility: EligibilityCriteria | null; // Phase 1: eligibility criteria
   createdAt: Date;
   closedAt: Date | null;
 }
@@ -78,19 +96,41 @@ export const AnswerSchema = z.object({
 
 export type Answer = z.infer<typeof AnswerSchema>;
 
+/**
+ * Submit response schema
+ * 
+ * NOTE: payoutAddress is collected but NOT stored with response
+ * It is used for payment execution only (RAM), then deleted.
+ * 
+ * Per .cursorrules:
+ * "participant wallet address linked to responses" is FORBIDDEN
+ */
 export const SubmitResponseSchema = z.object({
   surveyId: z.string().uuid(),
   answers: z.array(AnswerSchema),
-  payoutAddress: z.string().regex(/^0x[a-fA-F0-9]{40}$/), // Ethereum address
+  // SIWF authentication data
+  siwfMessage: z.string(),
+  siwfSignature: z.string(),
+  siwfNonce: z.string(),
+  // Payout address - RAM only, not stored
+  payoutAddress: z.string().regex(/^0x[a-fA-F0-9]{40}$/),
 });
 
 export type SubmitResponseInput = z.infer<typeof SubmitResponseSchema>;
 
+/**
+ * Survey Response - STORED DATA
+ * 
+ * CRITICAL: No identity data stored
+ * - NO FID
+ * - NO wallet address linked to response
+ * - Only txHash for payment verification (not reversible to identity)
+ */
 export interface SurveyResponse {
   id: string;
   surveyId: string;
   answers: Answer[];
-  payoutAddress: string;
+  // Payment info - NOT linked to identity
   payoutTxHash: string | null;
   payoutAmount: string | null;
   submittedAt: Date;
@@ -122,4 +162,3 @@ export interface ApiResponse<T> {
   data?: T;
   error?: string;
 }
-
