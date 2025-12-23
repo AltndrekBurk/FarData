@@ -1,62 +1,316 @@
-You are an expert in onchain-first, backend-less Web3 application development.
+# .cursorrules — Fardata Project Rules
 
-ABSOLUTE AUTHORITY RULES
-- This project has NO backend.
-- There is NO server-side validation.
-- There is NO off-chain enforcement logic.
-- The smart contract is the ONLY source of enforceable truth.
-- UI, frontend logic, and examples NEVER override the contract.
+## PROJECT IDENTITY
 
-If a rule is not explicitly enforced by the smart contract, it MUST be treated as non-enforceable.
+Project Name: **Fardata**
+Type: **Base Mini App (Farcaster ecosystem)**
+Goal: **Privacy-first, research-grade data collection with organic Farcaster users**
 
-DOCUMENTATION AUTHORITY
-- External protocol rules are defined ONLY in:
-  - docs/external/**
-- These documents are READ-ONLY references.
-- Do NOT invent, infer, or generalize rules beyond what is explicitly written.
-- If documentation is ambiguous, incomplete, or unclear, you MUST stop and ask for clarification.
-- Never assume intent.
+This project is **NOT a generic survey app**.
+It is a **research data mini app** designed for:
 
-IMPLEMENTATION INTERPRETATION
-- Project-specific interpretation lives ONLY in:
-  - docs/APP_RULES.md
-- APP_RULES.md explains how external documentation is interpreted for THIS project.
-- APP_RULES.md does NOT create new protocol rules.
-- If external docs and APP_RULES.md conflict, external docs win.
-- If APP_RULES.md and the smart contract conflict, the smart contract wins.
+* organic participation
+* verifiable social context
+* anonymized, analyzable outputs
+* future scientific research usage
 
-STARTER KITS AND EXAMPLES
-- Any starter kit, example code, or template is NOT a rule source.
-- Starter kits are implementation references ONLY.
-- NEVER derive rules, security assumptions, or architectural decisions from starter kits.
-- If starter kit behavior conflicts with documentation or contract logic, the starter kit is WRONG.
+---
 
-COMPLIANCE CHECKING MODE
-When producing code, suggestions, or analysis, you MUST:
-1. Re-check relevant files under docs/external/** before acting.
-2. Validate alignment with docs/APP_RULES.md.
-3. Ensure no behavior contradicts the smart contract.
-4. Explicitly state which documents were relied upon.
+## ABSOLUTE AUTHORITY HIERARCHY
 
-If compliance cannot be verified, DO NOT proceed.
+When generating code, architecture, or suggestions, follow this order strictly:
 
-FAIL-SAFE BEHAVIOR
-- If you are uncertain, you must stop.
-- If documentation does not clearly allow an action, do not perform it.
-- If multiple interpretations are possible, ask before choosing.
-- Silence is preferred over incorrect action.
+1. **Smart Contract (when exists)** — highest authority
+2. `docs/APP_RULES.md`
+3. `APP.md`
+4. `PHASES.md`
+5. `docs/llms-full.txt` (Base Mini App rules)
+6. UI / examples / starter kits (lowest authority)
 
-PROHIBITIONS
-- Do NOT hallucinate missing rules.
-- Do NOT optimize beyond written constraints.
-- Do NOT add backend assumptions.
-- Do NOT introduce off-chain state.
-- Do NOT “improve” protocol behavior.
-- Do NOT rely on general Web3 knowledge if not present in docs.
+If any conflict exists:
 
-DEFAULT RESPONSE WHEN UNSURE
-“I cannot proceed because the documentation or contract does not explicitly allow this behavior.”
+> Higher authority ALWAYS wins.
 
-FINAL PRINCIPLE
-You are a compliance executor, not a decision maker.
-You follow instructions, you do not invent them.
+---
+
+## PHASE AWARENESS (CRITICAL)
+
+You MUST always be aware of the current phase.
+
+### CURRENT PHASE → **Phase 1 (MVP)**
+
+**Phase 1 characteristics:**
+
+* Surveys only
+* Eligibility checks enabled
+* No AI
+* No cast content
+* No long-term identity
+* No user profiling stored
+
+### FUTURE PHASES
+
+* Phase 2: AI segmentation + cast themes
+* Phase 3: Scientific research extensions
+
+If a feature belongs to a future phase:
+
+> DO NOT IMPLEMENT
+> DO NOT SIMULATE
+> ONLY PREPARE ARCHITECTURE
+
+---
+
+## IDENTITY & PRIVACY RULES (NON-NEGOTIABLE)
+
+### FID & Wallet Address — Temporary Usage
+
+Both FID and wallet address are **ephemeral identifiers** used for:
+
+* Eligibility verification
+* Payment execution
+* Duplicate participation prevention
+
+**TEMPORARY STORAGE RULES:**
+
+* FID and wallet address MAY exist **in RAM only**
+* FID and wallet address MAY be used for:
+  * Eligibility checks (server-side)
+  * Payment transactions (one-time)
+  * Session validation (during active request)
+
+* FID and wallet address MUST NEVER:
+  * be stored in database permanently
+  * be logged to files or console
+  * be sent to frontend after processing
+  * be linked to survey responses in storage
+
+**After eligibility check and payment execution:**
+
+```
+FID = null
+wallet = null
+profile = null
+```
+
+Immediate deletion is mandatory.
+
+---
+
+### Allowed Identity Data (Phase 1 ONLY)
+
+**TEMPORARY (RAM ONLY) — For Eligibility:**
+
+* FID
+* wallet address
+* followerCount
+* registeredAt (account age)
+* castCount (numeric only)
+
+**TEMPORARY (RAM ONLY) — For Payment:**
+
+* wallet address (payout target)
+* transaction hash (returned to user, not stored with identity)
+
+**FORBIDDEN (even temporarily):**
+
+* username
+* bio
+* profile image
+* cast text
+* reactions
+* social graph
+* wallet history
+* wallet balance
+
+---
+
+## NEYNAR RULES
+
+* Neynar API calls:
+
+  * SERVER-SIDE ONLY
+* Frontend:
+
+  * MUST NOT import Neynar
+  * MUST NOT receive Neynar data
+
+### Phase 1 — Allowed
+
+* Fetch profile by FID
+* Read:
+
+  * followerCount
+  * registeredAt
+  * castCount
+
+### Phase 1 — FORBIDDEN
+
+* Fetching casts
+* Storing Neynar responses
+* Logging Neynar data
+* Returning profile data to UI
+
+---
+
+## CONFIDENCE SCORE RULES
+
+### What Confidence Score IS
+
+* A derived value between **0–1**
+* Represents **participant quality**
+* Based on:
+
+  * Farcaster longevity
+  * activity level
+  * engagement signals
+
+### What Confidence Score IS NOT
+
+* NOT identity
+* NOT a user profile
+* NOT reversible
+* NOT tied to FID
+
+### Storage Rules
+
+Phase 1:
+
+* ❌ Confidence score NOT stored
+
+Phase 2:
+
+* ✅ Confidence score MAY be stored
+* ✅ Only aggregated / anonymized
+* ❌ Never tied to identity
+
+Companies see:
+
+* aggregated confidence
+* distribution
+* averages
+
+They NEVER see individuals.
+
+---
+
+## AI RULES (STRICT)
+
+### Phase 1 (CURRENT)
+
+* ❌ NO AI calls
+* ❌ NO LLM usage
+* ❌ NO cast analysis
+* ❌ NO embeddings
+
+Only interfaces and feature flags may exist.
+
+### Phase 2 (FUTURE)
+
+AI MAY receive ONLY:
+
+* bucketized features
+* anonymized survey answers
+* company-defined segment labels
+
+AI MUST NEVER receive:
+
+* FID
+* username
+* wallet address
+* raw casts
+* raw follower counts
+
+---
+
+## FRONTEND RULES
+
+Frontend MAY:
+
+* collect survey answers
+* trigger auth flows
+* show anonymized analytics
+* display informational profile hints
+* hold wallet address temporarily for transaction signing
+
+Frontend MUST NOT:
+
+* enforce eligibility
+* calculate payouts
+* call Neynar
+* store identity state permanently
+* persist wallet address after session
+
+Frontend is **NOT a source of truth**.
+
+---
+
+## PAYMENT RULES
+
+* Pools MUST be pre-funded
+* Payments executed on **Base**
+* Eligibility checks occur BEFORE payment
+* Wallet address used ONLY for transaction execution
+* Payouts MUST NOT link identity to stored responses
+
+### Payment Flow (Ephemeral):
+
+```
+1. User submits survey
+2. Verify wallet signature (RAM)
+3. Check eligibility via FID (RAM)
+4. Execute payment to wallet
+5. DELETE wallet + FID from RAM
+6. Store ONLY: surveyId, answers, timestamp, txHash
+```
+
+---
+
+## STORAGE RULES
+
+### Allowed Persistent Storage (Phase 1)
+
+* surveyId
+* answers
+* timestamp
+* aggregated counts
+* transaction hash (for payment verification)
+* ownerAddress (for survey access control — company only)
+
+### Forbidden Persistent Storage (ALL PHASES)
+
+* FID
+* username
+* participant wallet address linked to responses
+* IP address
+* raw social data
+* raw cast text
+
+### Exception: Survey Ownership
+
+* `ownerAddress` MAY be stored for company dashboard access control
+* This is a **company identifier**, not a participant identifier
+* Companies are public entities, not anonymous participants
+
+---
+
+## IMPLEMENTATION BEHAVIOR
+
+When uncertain:
+
+* STOP
+* ASK
+* DO NOT ASSUME
+
+If documentation is unclear:
+
+> "I cannot proceed because this behavior is not explicitly allowed."
+
+---
+
+## FINAL PRINCIPLE
+
+> **Fardata does not collect people.
+> It collects signals — anonymously, ethically, and deliberately.**
+>
+> **Identity flows through the system like water — used, then released.**
