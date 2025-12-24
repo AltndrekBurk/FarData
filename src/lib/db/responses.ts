@@ -1,8 +1,8 @@
 /**
  * Response CRUD operations.
  * 
- * This module handles all survey response-related database operations.
- * Currently uses in-memory storage for development.
+ * Uses Vercel KV (Redis) for production persistence.
+ * Falls back to in-memory storage if KV is not configured.
  * 
  * CRITICAL: No identity data is stored. All responses are anonymous.
  * 
@@ -12,6 +12,7 @@
  */
 
 import { v4 as uuidv4 } from 'uuid';
+import { kv } from '@vercel/kv';
 import { 
   SurveyResponse, 
   Answer,
@@ -22,18 +23,69 @@ import {
 import { getSurvey, incrementResponseCount } from './surveys';
 
 // =====================
-// In-Memory Storage (Global for Serverless)
+// Storage Layer
 // =====================
 
-// Use globalThis to persist data across serverless invocations
+const RESPONSE_PREFIX = 'response:';
+const SURVEY_RESPONSES_PREFIX = 'survey_responses:';
+
+// Check if Vercel KV is configured
+const isKVConfigured = () => {
+  return !!(process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN);
+};
+
+// Fallback in-memory storage for development
 declare global {
   // eslint-disable-next-line no-var
   var __responses: Map<string, SurveyResponse> | undefined;
 }
+const memoryStorage: Map<string, SurveyResponse> = globalThis.__responses || new Map();
+globalThis.__responses = memoryStorage;
 
-// Initialize or reuse existing storage
-const responses: Map<string, SurveyResponse> = globalThis.__responses || new Map();
-globalThis.__responses = responses;
+// =====================
+// KV Operations
+// =====================
+
+async function kvSetResponse(response: SurveyResponse): Promise<void> {
+  const key = RESPONSE_PREFIX + response.id;
+  if (isKVConfigured()) {
+    await kv.set(key, JSON.stringify(response));
+    // Add to survey's response list
+    await kv.sadd(SURVEY_RESPONSES_PREFIX + response.surveyId, response.id);
+  } else {
+    memoryStorage.set(response.id, response);
+  }
+}
+
+async function kvGetResponse(id: string): Promise<SurveyResponse | null> {
+  if (isKVConfigured()) {
+    const data = await kv.get<string>(RESPONSE_PREFIX + id);
+    if (data) {
+      const response = typeof data === 'string' ? JSON.parse(data) : data;
+      response.submittedAt = new Date(response.submittedAt);
+      return response as SurveyResponse;
+    }
+    return null;
+  } else {
+    return memoryStorage.get(id) || null;
+  }
+}
+
+async function kvGetResponsesBySurvey(surveyId: string): Promise<SurveyResponse[]> {
+  if (isKVConfigured()) {
+    const responseIds = await kv.smembers(SURVEY_RESPONSES_PREFIX + surveyId);
+    if (!responseIds || responseIds.length === 0) return [];
+    
+    const responses: SurveyResponse[] = [];
+    for (const id of responseIds) {
+      const response = await kvGetResponse(id as string);
+      if (response) responses.push(response);
+    }
+    return responses;
+  } else {
+    return Array.from(memoryStorage.values()).filter(r => r.surveyId === surveyId);
+  }
+}
 
 // =====================
 // Response Operations
@@ -99,7 +151,8 @@ export async function createResponse(
     submittedAt: new Date(),
   };
   
-  responses.set(response.id, response);
+  await kvSetResponse(response);
+  console.log(`[Storage] Response created: ${response.id} (KV: ${isKVConfigured()})`);
   
   // Increment survey response count
   await incrementResponseCount(surveyId);
@@ -111,14 +164,14 @@ export async function createResponse(
  * Get a response by ID.
  */
 export async function getResponse(id: string): Promise<SurveyResponse | null> {
-  return responses.get(id) || null;
+  return await kvGetResponse(id);
 }
 
 /**
  * Get all responses for a survey.
  */
 export async function getResponsesBySurvey(surveyId: string): Promise<SurveyResponse[]> {
-  return Array.from(responses.values()).filter(r => r.surveyId === surveyId);
+  return await kvGetResponsesBySurvey(surveyId);
 }
 
 /**
@@ -129,13 +182,13 @@ export async function markResponsePaid(
   txHash: string, 
   amount: string
 ): Promise<SurveyResponse | null> {
-  const response = responses.get(id);
+  const response = await kvGetResponse(id);
   if (!response) return null;
   
   response.payoutTxHash = txHash;
   response.payoutAmount = amount;
   
-  responses.set(id, response);
+  await kvSetResponse(response);
   return response;
 }
 
@@ -150,7 +203,7 @@ export async function getSurveyAnalytics(surveyId: string): Promise<SurveyAnalyt
   const survey = await getSurvey(surveyId);
   if (!survey) return null;
   
-  const surveyResponses = await getResponsesBySurvey(surveyId);
+  const surveyResponses = await kvGetResponsesBySurvey(surveyId);
   
   // Calculate question-level statistics
   const questionStats: QuestionAnalytics[] = survey.questions.map(question => {
@@ -199,7 +252,7 @@ export async function getSurveyAnalytics(surveyId: string): Promise<SurveyAnalyt
  * Get pending payouts (responses without payout tx hash).
  */
 export async function getPendingPayouts(surveyId: string): Promise<SurveyResponse[]> {
-  const surveyResponses = await getResponsesBySurvey(surveyId);
+  const surveyResponses = await kvGetResponsesBySurvey(surveyId);
   return surveyResponses.filter(r => !r.payoutTxHash);
 }
 
@@ -207,6 +260,6 @@ export async function getPendingPayouts(surveyId: string): Promise<SurveyRespons
  * Get response count for a survey.
  */
 export async function getResponseCount(surveyId: string): Promise<number> {
-  const surveyResponses = await getResponsesBySurvey(surveyId);
+  const surveyResponses = await kvGetResponsesBySurvey(surveyId);
   return surveyResponses.length;
 }
