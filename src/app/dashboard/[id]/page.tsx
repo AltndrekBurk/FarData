@@ -10,6 +10,9 @@ import { SurveyStats } from '~/components/dashboard/SurveyStats';
 import { QuestionStats } from '~/components/dashboard/QuestionStats';
 import { FundPool } from '~/components/survey/FundPool';
 
+// 🧪 TEST MODE flag - matches server config
+const TEST_MODE = true; // ⚠️ Set to false for production
+
 /**
  * Survey analytics page.
  * Shows aggregated survey results for companies.
@@ -120,6 +123,26 @@ export default function SurveyAnalyticsPage() {
       }
     } catch (_err) {
       setError('Failed to submit for payment');
+    }
+  };
+  
+  // 🧪 TEST MODE: Auto-activate survey without payment
+  const handleAutoActivate = async () => {
+    try {
+      const response = await fetch(`/api/surveys/${surveyId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'testActivate' }),
+      });
+      
+      const data = await response.json();
+      if (data.success) {
+        fetchData();
+      } else {
+        setError(data.error);
+      }
+    } catch (_err) {
+      setError('Failed to activate survey');
     }
   };
   
@@ -239,20 +262,37 @@ export default function SurveyAnalyticsPage() {
           
           <div className="flex gap-2">
             {survey.status === SurveyStatus.DRAFT && (
-              <button
-                onClick={handleSubmitForPayment}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
-              >
-                Ready to Fund
-              </button>
+              TEST_MODE ? (
+                <button
+                  onClick={handleAutoActivate}
+                  className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700"
+                >
+                  🧪 Auto-Activate (Test Mode)
+                </button>
+              ) : (
+                <button
+                  onClick={handleSubmitForPayment}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                >
+                  Ready to Fund
+                </button>
+              )
             )}
             {survey.status === SurveyStatus.ACTIVE && (
-              <button
-                onClick={handleClose}
-                className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
-              >
-                Close Survey
-              </button>
+              <>
+                <Link
+                  href={`/surveys/${surveyId}`}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                >
+                  View Survey
+                </Link>
+                <button
+                  onClick={handleClose}
+                  className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
+                >
+                  Close Survey
+                </button>
+              </>
             )}
           </div>
         </div>

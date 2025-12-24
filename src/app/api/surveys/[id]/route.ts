@@ -16,8 +16,9 @@ import {
   getSurvey, 
   updateSurveyStatus,
   submitForPayment,
+  testActivateSurvey,
 } from '~/lib/db/surveys';
-import { requireFeature } from '~/lib/config';
+import { requireFeature, isTestMode } from '~/lib/config';
 
 interface RouteParams {
   params: Promise<{ id: string }>;
@@ -72,9 +73,10 @@ export async function GET(
  *   - DRAFT -> PENDING_PAYMENT (via submitForPayment action)
  *   - PENDING_PAYMENT -> ACTIVE (via fund action)
  *   - ACTIVE -> CLOSED (manual close)
+ *   - DRAFT -> ACTIVE (via testActivate, TEST_MODE only)
  */
 const UpdateSurveySchema = z.object({
-  action: z.enum(['submitForPayment', 'close']),
+  action: z.enum(['submitForPayment', 'close', 'testActivate']),
 });
 
 export async function PATCH(
@@ -108,6 +110,16 @@ export async function PATCH(
         break;
       case 'close':
         survey = await updateSurveyStatus(id, SurveyStatus.CLOSED);
+        break;
+      case 'testActivate':
+        // 🧪 TEST MODE: Skip payment and activate directly
+        if (!isTestMode()) {
+          return NextResponse.json(
+            { success: false, error: 'testActivate only available in TEST_MODE' },
+            { status: 400 }
+          );
+        }
+        survey = await testActivateSurvey(id);
         break;
     }
     

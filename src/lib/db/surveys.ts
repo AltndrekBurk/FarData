@@ -200,6 +200,33 @@ export async function submitForPayment(id: string): Promise<Survey | null> {
 }
 
 /**
+ * 🧪 TEST MODE: Activate survey directly without payment.
+ * Skips PENDING_PAYMENT state and goes straight to ACTIVE.
+ */
+export async function testActivateSurvey(id: string): Promise<Survey | null> {
+  if (!isTestMode()) {
+    throw new Error('testActivateSurvey only available in TEST_MODE');
+  }
+  
+  const survey = surveys.get(id);
+  if (!survey) return null;
+  
+  if (survey.status !== SurveyStatus.DRAFT) {
+    throw new Error('Only DRAFT surveys can be test-activated');
+  }
+  
+  // Skip payment, go directly to ACTIVE
+  survey.status = SurveyStatus.ACTIVE;
+  survey.paymentTxHash = `test-activated-${Date.now()}`;
+  
+  console.log(`[TEST MODE] Survey ${id} activated without payment`);
+  console.log(`[TEST MODE] Eligibility criteria:`, survey.eligibility || 'None');
+  
+  surveys.set(id, survey);
+  return survey;
+}
+
+/**
  * Calculate reward per response.
  * Simple equal split - no identity weighting.
  */
