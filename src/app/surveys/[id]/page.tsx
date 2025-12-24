@@ -92,6 +92,7 @@ export default function SurveyDetailPage() {
       setAuthStep('submitting');
       submitResponse(answers, address, siwfData);
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isConnected, siwfSuccess, address, siwfData, connect, signIn]);
   
   // Continue flow when wallet connects

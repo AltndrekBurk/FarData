@@ -43,7 +43,7 @@ export interface MiniAppContext {
 export function MiniAppReady({ children }: { children?: React.ReactNode }) {
   const [isReady, setIsReady] = useState(false);
   const [context, setContext] = useState<MiniAppContext | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [_error, setError] = useState<string | null>(null);
 
   const initMiniApp = useCallback(async () => {
     try {

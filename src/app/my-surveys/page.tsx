@@ -70,7 +70,7 @@ export default function MySurveysPage() {
           <div className="bg-amber-100/50 rounded-2xl p-6 mb-6 text-left">
             <h3 className="font-semibold text-gray-900 mb-3">Track Your Earnings:</h3>
             <p className="text-gray-600 mb-3">
-              After completing a survey, you'll receive a transaction hash. 
+              After completing a survey, you&apos;ll receive a transaction hash. 
               Use it to track your payment on Base:
             </p>
             <a
