@@ -8,6 +8,9 @@ import { Survey, Answer } from '~/lib/db/schema';
 import { SurveyForm } from '~/components/survey/SurveyForm';
 import { coinbaseWallet } from 'wagmi/connectors';
 
+// 🧪 TEST MODE: Skip SIWF authentication
+const TEST_MODE = true; // ⚠️ Set to false for production
+
 /**
  * Survey detail and participation page.
  * 
@@ -83,8 +86,12 @@ export default function SurveyDetailPage() {
       // Step 1: Connect wallet
       setAuthStep('wallet');
       connect({ connector: coinbaseWallet({ appName: 'FarData Survey' }) });
+    } else if (TEST_MODE) {
+      // 🧪 TEST MODE: Skip SIWF, submit directly with wallet only
+      setAuthStep('submitting');
+      submitResponse(answers, address!, {}); // Empty SIWF data
     } else if (!siwfSuccess) {
-      // Step 2: Sign In With Farcaster
+      // Step 2: Sign In With Farcaster (PRODUCTION only)
       setAuthStep('siwf');
       signIn();
     } else if (address && siwfData) {
@@ -97,11 +104,18 @@ export default function SurveyDetailPage() {
   
   // Continue flow when wallet connects
   useEffect(() => {
-    if (pendingAnswers && authStep === 'wallet' && isConnected) {
-      setAuthStep('siwf');
-      signIn();
+    if (pendingAnswers && authStep === 'wallet' && isConnected && address) {
+      if (TEST_MODE) {
+        // 🧪 TEST MODE: Skip SIWF, submit directly
+        setAuthStep('submitting');
+        submitResponse(pendingAnswers, address, {});
+      } else {
+        setAuthStep('siwf');
+        signIn();
+      }
     }
-  }, [isConnected, authStep, pendingAnswers, signIn]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isConnected, authStep, pendingAnswers, signIn, address]);
   
   // Continue flow when SIWF completes
   useEffect(() => {
@@ -117,7 +131,8 @@ export default function SurveyDetailPage() {
     payoutAddress: string,
     siwf: { message?: string; signature?: string; nonce?: string }
   ) => {
-    if (!siwf.message || !siwf.signature || !siwf.nonce) {
+    // 🧪 TEST MODE: SIWF is optional
+    if (!TEST_MODE && (!siwf.message || !siwf.signature || !siwf.nonce)) {
       setError('SIWF authentication incomplete');
       setAuthStep('none');
       return;
@@ -133,9 +148,10 @@ export default function SurveyDetailPage() {
         body: JSON.stringify({
           answers,
           payoutAddress,
-          siwfMessage: siwf.message,
-          siwfSignature: siwf.signature,
-          siwfNonce: siwf.nonce,
+          // SIWF fields - empty in TEST_MODE
+          siwfMessage: siwf.message || undefined,
+          siwfSignature: siwf.signature || undefined,
+          siwfNonce: siwf.nonce || undefined,
         }),
       });
       

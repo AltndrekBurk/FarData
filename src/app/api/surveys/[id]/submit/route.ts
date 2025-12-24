@@ -35,14 +35,15 @@ interface RouteParams {
   params: Promise<{ id: string }>;
 }
 
+// 🧪 TEST MODE: Simplified schema without strict SIWF requirements
 const SubmitSchema = z.object({
   answers: z.array(AnswerSchema),
-  // SIWF authentication
-  siwfMessage: z.string(),
-  siwfSignature: z.string(),
-  siwfNonce: z.string(),
-  siwfAddress: z.string().regex(/^0x[a-fA-F0-9]{40}$/), // Custody address for verification
-  siwfFid: z.number().int().positive(), // FID from client (verified via signature)
+  // SIWF authentication - optional in TEST_MODE
+  siwfMessage: z.string().optional(),
+  siwfSignature: z.string().optional(),
+  siwfNonce: z.string().optional(),
+  siwfAddress: z.string().regex(/^0x[a-fA-F0-9]{40}$/).optional(),
+  siwfFid: z.number().int().positive().optional(),
   // Payout address - RAM only, NOT stored
   payoutAddress: z.string().regex(/^0x[a-fA-F0-9]{40}$/),
 });
@@ -107,29 +108,44 @@ export async function POST(
     // 2. Verify SIWF - Extract FID (RAM only)
     // Per docs/llms-full.txt: "Server verification: Verify any signed payloads"
     if (isFeatureEnabled('IDENTITY')) {
-      // Verify signature using viem (server-side safe)
-      const isValid = await verifyMessage({
-        address: siwfAddress as `0x${string}`,
-        message: siwfMessage,
-        signature: siwfSignature as `0x${string}`,
-      });
-      
-      if (!isValid) {
-        return NextResponse.json(
-          { success: false, error: 'SIWF verification failed - invalid signature' },
-          { status: 401 }
-        );
+      // 🧪 TEST MODE: Skip SIWF verification, use mock FID
+      if (isTestMode()) {
+        console.log('[TEST MODE] Skipping SIWF verification');
+        console.log('[TEST MODE] Using mock FID: 12345');
+        fid = 12345; // Mock FID for testing
+      } else {
+        // PRODUCTION: Full SIWF verification
+        if (!siwfMessage || !siwfSignature || !siwfAddress || !siwfFid) {
+          return NextResponse.json(
+            { success: false, error: 'SIWF authentication required' },
+            { status: 401 }
+          );
+        }
+        
+        // Verify signature using viem (server-side safe)
+        const isValid = await verifyMessage({
+          address: siwfAddress as `0x${string}`,
+          message: siwfMessage,
+          signature: siwfSignature as `0x${string}`,
+        });
+        
+        if (!isValid) {
+          return NextResponse.json(
+            { success: false, error: 'SIWF verification failed - invalid signature' },
+            { status: 401 }
+          );
+        }
+        
+        // Domain binding check per docs/llms-full.txt
+        if (!siwfMessage.includes('fardata.vercel.app')) {
+          return NextResponse.json(
+            { success: false, error: 'SIWF verification failed - domain mismatch' },
+            { status: 401 }
+          );
+        }
+        
+        fid = siwfFid; // RAM only - will be deleted
       }
-      
-      // Domain binding check per docs/llms-full.txt
-      if (!siwfMessage.includes('fardata.vercel.app')) {
-        return NextResponse.json(
-          { success: false, error: 'SIWF verification failed - domain mismatch' },
-          { status: 401 }
-        );
-      }
-      
-      fid = siwfFid; // RAM only - will be deleted
       
       // 3. Check eligibility via Neynar (RAM only)
       if (isFeatureEnabled('NEYNAR_ELIGIBILITY')) {
