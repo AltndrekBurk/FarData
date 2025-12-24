@@ -187,15 +187,15 @@ export function Dashboard({ pfpUrl, displayName, fid, address, isInMiniApp, isCo
                 <div className="grid grid-cols-3 gap-3 pt-4">
                     <GlassCard variant="dark" className="p-3 text-center flex flex-col items-center justify-center">
                         <Lock className="w-6 h-6 mb-1 text-gray-400" />
-                        <div className="text-[10px] text-gray-400 font-medium uppercase">Private</div>
+                        <div className="text-[10px] text-gray-400 font-medium uppercase tracking-tight">Onchain Proof Data</div>
                     </GlassCard>
                     <GlassCard variant="dark" className="p-3 text-center flex flex-col items-center justify-center">
                         <Zap className="w-6 h-6 mb-1 text-gray-400" />
-                        <div className="text-[10px] text-gray-400 font-medium uppercase">Instant</div>
+                        <div className="text-[10px] text-gray-400 font-medium uppercase tracking-tight">Instant Reach</div>
                     </GlassCard>
                     <GlassCard variant="dark" className="p-3 text-center flex flex-col items-center justify-center">
                         <Shield className="w-6 h-6 mb-1 text-gray-400" />
-                        <div className="text-[10px] text-gray-400 font-medium uppercase">Secure</div>
+                        <div className="text-[10px] text-gray-400 font-medium uppercase tracking-tight">Target Audience</div>
                     </GlassCard>
                 </div>
             </div>

@@ -92,41 +92,54 @@ export function WelcomeScreen({ isPending, isInMiniApp }: WelcomeScreenProps) {
                         </h3>
 
                         <div className="grid gap-4">
-                            {/* Precise Targeting */}
-                            <div className="flex gap-4 items-start group">
-                                <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0 group-hover:bg-primary/20 transition-colors">
-                                    <Users className="w-5 h-5 text-primary" />
-                                </div>
-                                <div>
-                                    <h4 className="text-white font-medium mb-1">Precise Targeting</h4>
-                                    <p className="text-xs text-gray-400 leading-relaxed">
-                                        Reach verified users based on on-chain activity and social graph.
-                                    </p>
-                                </div>
-                            </div>
-
-                            {/* Organic Data */}
+                            {/* Onchain Proof Data */}
                             <div className="flex gap-4 items-start group">
                                 <div className="w-10 h-10 rounded-lg bg-accent/10 flex items-center justify-center flex-shrink-0 group-hover:bg-accent/20 transition-colors">
                                     <Microscope className="w-5 h-5 text-accent" />
                                 </div>
                                 <div>
-                                    <h4 className="text-white font-medium mb-1">Organic & Verifiable</h4>
+                                    <h4 className="text-white font-medium mb-1">Onchain Proof Data</h4>
                                     <p className="text-xs text-gray-400 leading-relaxed">
                                         Real human responses backed by cryptographic proof on Base.
                                     </p>
                                 </div>
                             </div>
 
-                            {/* Instant Insights */}
+                            {/* Suitable Target Audience */}
+                            <div className="flex gap-4 items-start group">
+                                <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0 group-hover:bg-primary/20 transition-colors">
+                                    <Users className="w-5 h-5 text-primary" />
+                                </div>
+                                <div>
+                                    <h4 className="text-white font-medium mb-1">Suitable Target Audience</h4>
+                                    <p className="text-xs text-gray-400 leading-relaxed">
+                                        Reach verified users based on on-chain activity and social graph.
+                                    </p>
+                                </div>
+                            </div>
+
+                            {/* Reach User Instantly */}
                             <div className="flex gap-4 items-start group">
                                 <div className="w-10 h-10 rounded-lg bg-secondary/10 flex items-center justify-center flex-shrink-0 group-hover:bg-secondary/20 transition-colors">
                                     <Zap className="w-5 h-5 text-secondary" />
                                 </div>
                                 <div>
-                                    <h4 className="text-white font-medium mb-1">Instant Insights</h4>
+                                    <h4 className="text-white font-medium mb-1">Reach Users Instantly</h4>
                                     <p className="text-xs text-gray-400 leading-relaxed">
-                                        Collect high-velocity data from engaged communities instantly.
+                                        Collect high-velocity data from engaged communities immediately.
+                                    </p>
+                                </div>
+                            </div>
+
+                            {/* Incentive Program */}
+                            <div className="flex gap-4 items-start group">
+                                <div className="w-10 h-10 rounded-lg bg-orange-500/10 flex items-center justify-center flex-shrink-0 group-hover:bg-orange-500/20 transition-colors">
+                                    <Coins className="w-5 h-5 text-orange-500" />
+                                </div>
+                                <div>
+                                    <h4 className="text-white font-medium mb-1">Incentive Program</h4>
+                                    <p className="text-xs text-gray-400 leading-relaxed">
+                                        Automated ETH rewards for quality participation.
                                     </p>
                                 </div>
                             </div>
