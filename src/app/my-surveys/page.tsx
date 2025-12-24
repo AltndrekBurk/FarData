@@ -64,7 +64,7 @@ export default function MySurveysPage() {
               <Zap className="w-4 h-4 text-accent" /> Track Your Earnings
             </h3>
             <p className="text-sm text-gray-400 mb-4">
-              After completing a survey, you'll receive a transaction hash.
+              After completing a survey, you&apos;ll receive a transaction hash.
               Use it to track your payment on Base:
             </p>
             <a

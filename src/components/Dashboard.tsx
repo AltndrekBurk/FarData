@@ -4,7 +4,6 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { useDisconnect } from 'wagmi';
 import { Search, Database, Wallet, Plus, LogOut, User, BarChart, Shield, Zap, Lock, ChevronRight } from 'lucide-react';
-import { APP_NAME } from '~/lib/constants';
 import { GlassCard } from '~/components/ui/GlassCard';
 import { DataBackground } from '~/components/ui/DataBackground';
 

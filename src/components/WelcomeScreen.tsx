@@ -1,6 +1,6 @@
 import { useConnect } from 'wagmi';
 import { coinbaseWallet } from 'wagmi/connectors';
-import { Lock, Wallet, Zap, Coins, Microscope } from 'lucide-react';
+import { Lock, Wallet, Zap, Coins, Microscope, Users } from 'lucide-react';
 import { APP_NAME } from '~/lib/constants';
 import { GlassCard } from '~/components/ui/GlassCard';
 import { DataBackground } from '~/components/ui/DataBackground';
@@ -66,7 +66,7 @@ export function WelcomeScreen({ isPending, isInMiniApp }: WelcomeScreenProps) {
                     <button
                         onClick={() => connect({ connector: coinbaseWallet({ appName: 'FarData' }) })}
                         disabled={isPending}
-                        className="w-full py-4 bg-gradient-to-r from-secondary to-primary text-white rounded-xl font-bold text-lg shadow-[0_4px_20px_rgba(112,0,255,0.4)] hover:shadow-[0_4px_30px_rgba(0,240,255,0.6)] transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2 relative overflow-hidden group"
+                        className="w-full py-4 bg-gradient-to-r from-secondary to-primary text-white rounded-xl font-bold text-lg shadow-[0_4px_20px_rgba(112,0,255,0.4)] hover:shadow-[0_4px_30px_rgba(0,240,255,0.6)] transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2 relative overflow-hidden group mb-12"
                     >
                         <div className="absolute inset-0 bg-white/20 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-700" />
 
@@ -84,6 +84,54 @@ export function WelcomeScreen({ isPending, isInMiniApp }: WelcomeScreenProps) {
                             </>
                         )}
                     </button>
+
+                    {/* Value Propositions */}
+                    <div className="space-y-6">
+                        <h3 className="text-center text-sm font-semibold text-gray-500 uppercase tracking-widest mb-6 border-b border-white/10 pb-2">
+                            Why FarData?
+                        </h3>
+
+                        <div className="grid gap-4">
+                            {/* Precise Targeting */}
+                            <div className="flex gap-4 items-start group">
+                                <div className="w-10 h-10 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0 group-hover:bg-primary/20 transition-colors">
+                                    <Users className="w-5 h-5 text-primary" />
+                                </div>
+                                <div>
+                                    <h4 className="text-white font-medium mb-1">Precise Targeting</h4>
+                                    <p className="text-xs text-gray-400 leading-relaxed">
+                                        Reach verified users based on on-chain activity and social graph.
+                                    </p>
+                                </div>
+                            </div>
+
+                            {/* Organic Data */}
+                            <div className="flex gap-4 items-start group">
+                                <div className="w-10 h-10 rounded-lg bg-accent/10 flex items-center justify-center flex-shrink-0 group-hover:bg-accent/20 transition-colors">
+                                    <Microscope className="w-5 h-5 text-accent" />
+                                </div>
+                                <div>
+                                    <h4 className="text-white font-medium mb-1">Organic & Verifiable</h4>
+                                    <p className="text-xs text-gray-400 leading-relaxed">
+                                        Real human responses backed by cryptographic proof on Base.
+                                    </p>
+                                </div>
+                            </div>
+
+                            {/* Instant Insights */}
+                            <div className="flex gap-4 items-start group">
+                                <div className="w-10 h-10 rounded-lg bg-secondary/10 flex items-center justify-center flex-shrink-0 group-hover:bg-secondary/20 transition-colors">
+                                    <Zap className="w-5 h-5 text-secondary" />
+                                </div>
+                                <div>
+                                    <h4 className="text-white font-medium mb-1">Instant Insights</h4>
+                                    <p className="text-xs text-gray-400 leading-relaxed">
+                                        Collect high-velocity data from engaged communities instantly.
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
 
                     {/* Mini App Hint */}
                     {!isInMiniApp && (

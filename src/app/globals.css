@@ -19,13 +19,13 @@
   /* Core Colors */
   --background: #050510;
   --foreground: #F0F4F8;
-  
+
   --primary: #00F0FF;
   --primary-glow: rgba(0, 240, 255, 0.5);
-  
+
   --secondary: #7000FF;
   --secondary-glow: rgba(112, 0, 255, 0.5);
-  
+
   --accent: #00FF94;
   --accent-glow: rgba(0, 255, 148, 0.5);
 
@@ -46,22 +46,27 @@ body {
 ::-webkit-scrollbar {
   width: 6px;
 }
+
 ::-webkit-scrollbar-track {
   background: var(--background);
 }
+
 ::-webkit-scrollbar-thumb {
   background: rgba(255, 255, 255, 0.1);
   border-radius: 3px;
 }
+
 ::-webkit-scrollbar-thumb:hover {
   background: rgba(255, 255, 255, 0.2);
 }
 
 @layer utilities {
+
   /* Text Gradients */
   .text-glow-primary {
     text-shadow: 0 0 20px var(--primary-glow);
   }
+
   .text-gradient-primary {
     @apply bg-clip-text text-transparent bg-gradient-to-r from-[var(--primary)] to-[var(--secondary)];
   }
@@ -70,9 +75,11 @@ body {
   .animate-float {
     animation: float 6s ease-in-out infinite;
   }
+
   .animate-pulse-slow {
     animation: pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
   }
+
   .animate-data-flow {
     background-size: 200% 200%;
     animation: gradient-flow 8s ease infinite;
@@ -80,13 +87,55 @@ body {
 }
 
 @keyframes float {
-  0% { transform: translateY(0px); }
-  50% { transform: translateY(-20px); }
-  100% { transform: translateY(0px); }
+  0% {
+    transform: translateY(0px);
+  }
+
+  50% {
+    transform: translateY(-20px);
+  }
+
+  100% {
+    transform: translateY(0px);
+  }
 }
 
 @keyframes gradient-flow {
-  0% { background-position: 0% 50%; }
-  50% { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
+  0% {
+    background-position: 0% 50%;
+  }
+
+  50% {
+    background-position: 100% 50%;
+  }
+
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@keyframes data-stream {
+  0% {
+    transform: translateY(-50px) rotate(0deg);
+    opacity: 0;
+  }
+
+  10% {
+    opacity: 1;
+  }
+
+  90% {
+    opacity: 1;
+  }
+
+  100% {
+    transform: translateY(800px) rotate(0deg);
+    opacity: 0;
+  }
+}
+
+.animate-data-stream {
+  animation-name: data-stream;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
 }
