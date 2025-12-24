@@ -1,82 +1,152 @@
 'use client';
 
-import Link from 'next/link';
 import { Survey, SurveyStatus } from '~/lib/db/schema';
+import { GlassCard } from '~/components/ui/GlassCard';
+import { Users, Coins, HelpCircle, Target } from 'lucide-react';
 
 interface SurveyCardProps {
   survey: Survey;
+  /** If true, shows researcher view (no reward, shows status badge) */
+  isResearcherView?: boolean;
 }
 
 /**
  * Study preview card.
- * Shows study metadata and links to detail page.
+ * Shows study metadata. Parent component should wrap with Link.
  */
-export function SurveyCard({ survey }: SurveyCardProps) {
-  const statusColors: Record<SurveyStatus, string> = {
-    [SurveyStatus.DRAFT]: 'bg-gray-100 text-gray-700',
-    [SurveyStatus.PENDING_PAYMENT]: 'bg-yellow-100 text-yellow-700',
-    [SurveyStatus.ACTIVE]: 'bg-green-100 text-green-700',
-    [SurveyStatus.CLOSED]: 'bg-red-100 text-red-700',
+export function SurveyCard({ survey, isResearcherView = false }: SurveyCardProps) {
+  const statusConfig: Record<SurveyStatus, { bg: string; text: string; label: string }> = {
+    [SurveyStatus.DRAFT]: { 
+      bg: 'bg-gray-500/20', 
+      text: 'text-gray-300', 
+      label: 'DRAFT' 
+    },
+    [SurveyStatus.PENDING_PAYMENT]: { 
+      bg: 'bg-yellow-500/20', 
+      text: 'text-yellow-300', 
+      label: 'PENDING' 
+    },
+    [SurveyStatus.ACTIVE]: { 
+      bg: 'bg-green-500/20', 
+      text: 'text-green-300', 
+      label: 'ACTIVE' 
+    },
+    [SurveyStatus.CLOSED]: { 
+      bg: 'bg-red-500/20', 
+      text: 'text-red-300', 
+      label: 'CLOSED' 
+    },
   };
   
-  const rewardPerResponse = (
-    parseFloat(survey.poolAmount) / survey.targetResponses
-  ).toFixed(6);
+  const poolAmount = parseFloat(survey.poolAmount);
+  const rewardPerResponse = poolAmount > 0 
+    ? (poolAmount / survey.targetResponses).toFixed(6)
+    : '0';
+  
+  const status = statusConfig[survey.status];
   
   return (
-    <Link 
-      href={`/surveys/${survey.id}`}
-      className="block p-6 bg-white/10 backdrop-blur-sm rounded-2xl border border-white/20 hover:border-purple-400 hover:bg-white/15 transition-all group"
-    >
-      <div className="flex items-start justify-between mb-4">
-        <h3 className="text-lg font-semibold text-white line-clamp-2 group-hover:text-purple-200 transition-colors">
+    <GlassCard className="p-5 h-full" hoverEffect={true}>
+      {/* Header */}
+      <div className="flex items-start justify-between mb-3">
+        <h3 className="text-lg font-semibold text-white line-clamp-2 flex-1 pr-2">
           {survey.title}
         </h3>
-        <span className={`px-2 py-1 text-xs font-medium rounded-full ${statusColors[survey.status]}`}>
-          {survey.status}
+        <span className={`px-2.5 py-1 text-xs font-bold rounded-full ${status.bg} ${status.text} whitespace-nowrap`}>
+          {status.label}
         </span>
       </div>
       
+      {/* Description */}
       {survey.description && (
-        <p className="text-purple-200 text-sm mb-4 line-clamp-2">
+        <p className="text-gray-400 text-sm mb-4 line-clamp-2">
           {survey.description}
         </p>
       )}
       
-      {/* Eligibility Badge */}
-      {survey.eligibility && (
-        <div className="mb-4 p-2 bg-amber-500/20 rounded-lg border border-amber-500/30">
-          <p className="text-amber-200 text-xs font-medium flex items-center gap-1">
-            <span>🎯</span> Requirements Apply
+      {/* Eligibility Badge - only for participant view */}
+      {!isResearcherView && survey.eligibility && (
+        <div className="mb-4 p-2.5 bg-amber-500/10 rounded-xl border border-amber-500/20">
+          <p className="text-amber-300 text-xs font-medium flex items-center gap-1.5">
+            <Target className="w-3.5 h-3.5" /> 
+            Requirements Apply
           </p>
         </div>
       )}
       
-      <div className="grid grid-cols-2 gap-4 text-sm">
-        <div>
-          <span className="text-purple-300">Questions</span>
-          <p className="font-medium text-white">{survey.questions.length}</p>
+      {/* Stats Grid */}
+      <div className="grid grid-cols-2 gap-3 text-sm">
+        <div className="flex items-center gap-2">
+          <div className="w-7 h-7 rounded-lg bg-white/5 flex items-center justify-center">
+            <HelpCircle className="w-3.5 h-3.5 text-gray-500" />
+          </div>
+          <div>
+            <p className="text-xs text-gray-500">Questions</p>
+            <p className="font-semibold text-white">{survey.questions.length}</p>
+          </div>
         </div>
-        <div>
-          <span className="text-purple-300">Responses</span>
-          <p className="font-medium text-white">
-            {survey.currentResponses} / {survey.targetResponses}
-          </p>
+        
+        <div className="flex items-center gap-2">
+          <div className="w-7 h-7 rounded-lg bg-white/5 flex items-center justify-center">
+            <Users className="w-3.5 h-3.5 text-gray-500" />
+          </div>
+          <div>
+            <p className="text-xs text-gray-500">Responses</p>
+            <p className="font-semibold text-white">
+              {survey.currentResponses} / {survey.targetResponses}
+            </p>
+          </div>
         </div>
-        <div>
-          <span className="text-purple-300">Pool</span>
-          <p className="font-medium text-white">
-            {survey.poolAmount} {survey.poolToken}
-          </p>
+        
+        <div className="flex items-center gap-2">
+          <div className="w-7 h-7 rounded-lg bg-white/5 flex items-center justify-center">
+            <Coins className="w-3.5 h-3.5 text-gray-500" />
+          </div>
+          <div>
+            <p className="text-xs text-gray-500">Pool</p>
+            <p className="font-semibold text-white">
+              {survey.poolAmount} {survey.poolToken}
+            </p>
+          </div>
         </div>
-        <div>
-          <span className="text-purple-300">Reward</span>
-          <p className="font-medium text-emerald-400">
-            💰 {rewardPerResponse} {survey.poolToken}
-          </p>
-        </div>
+        
+        {!isResearcherView && (
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center">
+              <span className="text-sm">💰</span>
+            </div>
+            <div>
+              <p className="text-xs text-gray-500">Reward</p>
+              <p className="font-semibold text-primary">
+                {rewardPerResponse} {survey.poolToken}
+              </p>
+            </div>
+          </div>
+        )}
+        
+        {isResearcherView && (
+          <div className="flex items-center gap-2">
+            <div className="w-7 h-7 rounded-lg bg-secondary/10 flex items-center justify-center">
+              <span className="text-sm">📊</span>
+            </div>
+            <div>
+              <p className="text-xs text-gray-500">Completion</p>
+              <p className="font-semibold text-secondary">
+                {Math.round((survey.currentResponses / survey.targetResponses) * 100)}%
+              </p>
+            </div>
+          </div>
+        )}
       </div>
-    </Link>
+      
+      {/* Eligibility Criteria Summary for Researcher */}
+      {isResearcherView && survey.eligibility && (
+        <div className="mt-4 pt-3 border-t border-white/5">
+          <p className="text-xs text-gray-500 flex items-center gap-1">
+            <Target className="w-3 h-3" /> Eligibility configured
+          </p>
+        </div>
+      )}
+    </GlassCard>
   );
 }
-

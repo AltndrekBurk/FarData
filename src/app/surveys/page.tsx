@@ -92,7 +92,9 @@ export default function StudiesPage() {
       ) : (
         <div className="grid gap-6 md:grid-cols-2">
           {surveys.map(survey => (
-            <SurveyCard key={survey.id} survey={survey} />
+            <Link key={survey.id} href={`/surveys/${survey.id}`} className="block">
+              <SurveyCard survey={survey} isResearcherView={false} />
+            </Link>
           ))}
         </div>
       )}

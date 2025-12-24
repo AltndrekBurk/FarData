@@ -140,9 +140,9 @@ export default function DashboardPage() {
             <Link
               key={survey.id}
               href={`/dashboard/${survey.id}`}
-              className="block group"
+              className="block"
             >
-              <SurveyCard survey={survey} />
+              <SurveyCard survey={survey} isResearcherView={true} />
             </Link>
           ))}
         </div>
