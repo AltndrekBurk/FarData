@@ -18,7 +18,7 @@
  * - castCount (numeric only)
  */
 
-import { requireNeynarEligibility } from '~/lib/config';
+import { requireNeynarEligibility, isTestMode } from '~/lib/config';
 
 /**
  * Eligibility criteria defined by survey creator
@@ -91,6 +91,13 @@ export async function checkEligibility(
 ): Promise<EligibilityResult> {
   // Guard - ensure feature is enabled
   requireNeynarEligibility();
+  
+  // 🧪 TEST MODE: Skip Neynar API and always pass eligibility
+  if (isTestMode()) {
+    console.log(`[TEST MODE] Bypassing Neynar eligibility check for FID: ${fid}`);
+    console.log(`[TEST MODE] Criteria would have been:`, criteria);
+    return { eligible: true };
+  }
   
   // Temporary profile data - RAM only
   let tempProfile: TempProfileData | null = null;

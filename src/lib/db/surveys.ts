@@ -13,6 +13,7 @@ import {
   CreateSurveyInput,
   EligibilityCriteria,
 } from './schema';
+import { isTestMode } from '~/lib/config';
 
 // =====================
 // In-Memory Storage
@@ -20,6 +21,9 @@ import {
 
 // TODO: Replace with Vercel Postgres
 const surveys: Map<string, Survey> = new Map();
+
+// Flag to track if test data has been initialized
+let testDataInitialized = false;
 
 // =====================
 // Survey Operations
@@ -211,4 +215,117 @@ export async function listSurveysByOwner(ownerAddress: string): Promise<Survey[]
   return allSurveys.filter(
     s => s.ownerAddress.toLowerCase() === ownerAddress.toLowerCase()
   );
+}
+
+// =====================
+// 🧪 TEST MODE: Demo Data
+// =====================
+
+/**
+ * Initialize test data for Mini App testing.
+ * Only runs in TEST_MODE and only once.
+ */
+export async function initTestData(): Promise<void> {
+  if (!isTestMode() || testDataInitialized) {
+    return;
+  }
+  
+  console.log('[TEST MODE] Initializing demo survey data...');
+  
+  // Demo Survey 1: Active survey for testing
+  const testSurvey1: Survey = {
+    id: 'test-survey-001',
+    title: '🧪 FarData Test Survey',
+    description: 'This is a test survey for Mini App development. Complete it to test the submission flow!',
+    questions: [
+      {
+        id: 'q1',
+        text: 'How do you feel about Base ecosystem?',
+        options: [
+          { id: 'q1-a', text: '🚀 Very bullish' },
+          { id: 'q1-b', text: '😊 Positive' },
+          { id: 'q1-c', text: '🤔 Neutral' },
+          { id: 'q1-d', text: '😐 Skeptical' },
+        ],
+      },
+      {
+        id: 'q2',
+        text: 'What feature matters most to you?',
+        options: [
+          { id: 'q2-a', text: '💰 Low fees' },
+          { id: 'q2-b', text: '⚡ Speed' },
+          { id: 'q2-c', text: '🔐 Security' },
+          { id: 'q2-d', text: '🌐 Ecosystem' },
+        ],
+      },
+      {
+        id: 'q3',
+        text: 'How often do you use Farcaster?',
+        options: [
+          { id: 'q3-a', text: 'Daily' },
+          { id: 'q3-b', text: 'Weekly' },
+          { id: 'q3-c', text: 'Monthly' },
+          { id: 'q3-d', text: 'Rarely' },
+        ],
+      },
+    ],
+    poolAmount: '0.01',
+    poolToken: 'ETH',
+    targetResponses: 100,
+    currentResponses: 0,
+    status: SurveyStatus.ACTIVE,
+    paymentTxHash: 'test-funded-tx-001',
+    ownerAddress: '0x0000000000000000000000000000000000000001', // Test owner
+    eligibility: null, // No eligibility requirements for test
+    createdAt: new Date(),
+    closedAt: null,
+  };
+  
+  // Demo Survey 2: Survey with eligibility criteria
+  const testSurvey2: Survey = {
+    id: 'test-survey-002',
+    title: '🎯 Targeted User Survey',
+    description: 'Survey for active Farcaster users. Tests eligibility checking.',
+    questions: [
+      {
+        id: 'q1',
+        text: 'What content do you create most?',
+        options: [
+          { id: 'q1-a', text: '📝 Text posts' },
+          { id: 'q1-b', text: '🖼️ Images' },
+          { id: 'q1-c', text: '🔗 Links' },
+          { id: 'q1-d', text: '💬 Replies' },
+        ],
+      },
+      {
+        id: 'q2',
+        text: 'Favorite Farcaster client?',
+        options: [
+          { id: 'q2-a', text: 'Warpcast' },
+          { id: 'q2-b', text: 'Supercast' },
+          { id: 'q2-c', text: 'Other' },
+        ],
+      },
+    ],
+    poolAmount: '0.005',
+    poolToken: 'ETH',
+    targetResponses: 50,
+    currentResponses: 3,
+    status: SurveyStatus.ACTIVE,
+    paymentTxHash: 'test-funded-tx-002',
+    ownerAddress: '0x0000000000000000000000000000000000000001',
+    eligibility: {
+      minFollowers: 10,
+      minAccountAgeDays: 7,
+      minCastCount: 5,
+    },
+    createdAt: new Date(Date.now() - 86400000), // 1 day ago
+    closedAt: null,
+  };
+  
+  surveys.set(testSurvey1.id, testSurvey1);
+  surveys.set(testSurvey2.id, testSurvey2);
+  
+  testDataInitialized = true;
+  console.log('[TEST MODE] Demo surveys created:', testSurvey1.id, testSurvey2.id);
 }

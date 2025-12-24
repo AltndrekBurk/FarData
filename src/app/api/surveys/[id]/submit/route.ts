@@ -24,7 +24,7 @@ import { verifyMessage } from 'viem';
 import { ApiResponse, SurveyResponse, AnswerSchema } from '~/lib/db/schema';
 import { createResponse } from '~/lib/db/responses';
 import { getSurvey, getSurveyEligibility, calculateRewardPerResponse } from '~/lib/db/surveys';
-import { requireFeature, isFeatureEnabled } from '~/lib/config';
+import { requireFeature, isFeatureEnabled, isTestMode } from '~/lib/config';
 import { 
   checkEligibility, 
   hasAlreadyParticipated, 
@@ -178,14 +178,19 @@ export async function POST(
     if (isFeatureEnabled('PAYMENTS') && payoutAddress) {
       payoutAmount = calculateRewardPerResponse(survey);
       
-      // TODO: Execute actual payment on Base chain
-      // For MVP, we'll store a placeholder hash
-      // In production: Use OnchainKit Transaction Tray
-      payoutTxHash = `pending-${Date.now()}`;
-      
-      // Payment would be executed here:
-      // const txHash = await executePayment(payoutAddress, payoutAmount, survey.poolToken);
-      // payoutTxHash = txHash;
+      if (isTestMode()) {
+        // 🧪 TEST MODE: Free payments with mock tx hash
+        payoutTxHash = `test-tx-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
+        console.log(`[TEST MODE] Mock payment: ${payoutAmount} ${survey.poolToken} to ${payoutAddress}`);
+      } else {
+        // PRODUCTION: Execute actual payment on Base chain
+        // TODO: Use OnchainKit Transaction Tray
+        payoutTxHash = `pending-${Date.now()}`;
+        
+        // Payment would be executed here:
+        // const txHash = await executePayment(payoutAddress, payoutAmount, survey.poolToken);
+        // payoutTxHash = txHash;
+      }
     }
     
     // 6. Store anonymous response - NO identity data

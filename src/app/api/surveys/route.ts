@@ -12,8 +12,8 @@ import {
   ApiResponse,
   Survey,
 } from '~/lib/db/schema';
-import { createSurvey, listSurveys, listSurveysByOwner } from '~/lib/db/surveys';
-import { requireFeature } from '~/lib/config';
+import { createSurvey, listSurveys, listSurveysByOwner, initTestData } from '~/lib/db/surveys';
+import { requireFeature, isTestMode } from '~/lib/config';
 
 /**
  * GET /api/surveys
@@ -26,6 +26,11 @@ import { requireFeature } from '~/lib/config';
 export async function GET(request: NextRequest): Promise<NextResponse<ApiResponse<Survey[]>>> {
   try {
     requireFeature('SURVEYS');
+    
+    // 🧪 TEST MODE: Initialize demo data
+    if (isTestMode()) {
+      await initTestData();
+    }
     
     const { searchParams } = new URL(request.url);
     const statusParam = searchParams.get('status');

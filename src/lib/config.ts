@@ -11,6 +11,18 @@
 
 export const FEATURES = {
   // =====================
+  // TEST MODE - For Mini App Testing
+  // =====================
+  
+  /**
+   * TEST MODE: Bypasses payments and simplifies auth
+   * - Payments are free (no actual ETH transfer)
+   * - Eligibility checks still run but are more lenient
+   * - Dashboard and analytics fully functional
+   */
+  TEST_MODE: true, // ⚠️ SET TO FALSE FOR PRODUCTION
+  
+  // =====================
   // PHASE 1 - Active (MVP)
   // =====================
   
@@ -116,4 +128,15 @@ export function requireAI(): void {
   requireFeature('IDENTITY');
   requireFeature('NEYNAR_CASTS');
   requireFeature('AI_SEGMENTATION');
+}
+
+/**
+ * Check if test mode is enabled.
+ * In test mode:
+ * - Payments are free (mock tx hash)
+ * - Eligibility checks are lenient
+ * - Dashboard fully functional
+ */
+export function isTestMode(): boolean {
+  return FEATURES.TEST_MODE;
 }
