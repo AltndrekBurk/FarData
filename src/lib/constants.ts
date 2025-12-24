@@ -18,13 +18,13 @@ export const APP_URL: string = process.env.NEXT_PUBLIC_URL || 'http://localhost:
  * The name of the mini app as displayed to users.
  * Used in titles, headers, and app store listings.
  */
-export const APP_NAME: string = 'OGevent Survey';
+export const APP_NAME: string = 'FarData';
 
 /**
  * A brief description of the mini app's functionality.
  * Used in app store listings and metadata.
  */
-export const APP_DESCRIPTION: string = 'Anonymous, incentivized surveys on Base';
+export const APP_DESCRIPTION: string = 'Privacy-first research data collection on Base';
 
 /**
  * The primary category for the mini app.
@@ -36,7 +36,7 @@ export const APP_PRIMARY_CATEGORY: string = 'social';
  * Tags associated with the mini app.
  * Used for search and discovery in app stores.
  */
-export const APP_TAGS: string[] = ['survey', 'rewards', 'base'];
+export const APP_TAGS: string[] = ['research', 'data', 'rewards', 'base', 'farcaster'];
 
 // --- Asset URLs ---
 

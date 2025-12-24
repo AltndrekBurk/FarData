@@ -13,7 +13,7 @@ const wagmiConfig = createConfig({
   chains: [base],
   connectors: [
     coinbaseWallet({
-      appName: 'FarData Survey',
+      appName: 'FarData',
     }),
   ],
   transports: {

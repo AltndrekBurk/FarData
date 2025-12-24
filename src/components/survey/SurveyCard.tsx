@@ -8,8 +8,8 @@ interface SurveyCardProps {
 }
 
 /**
- * Survey preview card.
- * Shows survey metadata and links to detail page.
+ * Study preview card.
+ * Shows study metadata and links to detail page.
  */
 export function SurveyCard({ survey }: SurveyCardProps) {
   const statusColors: Record<SurveyStatus, string> = {
@@ -26,10 +26,10 @@ export function SurveyCard({ survey }: SurveyCardProps) {
   return (
     <Link 
       href={`/surveys/${survey.id}`}
-      className="block p-6 bg-white rounded-xl border border-gray-200 hover:border-blue-500 hover:shadow-lg transition-all"
+      className="block p-6 bg-white/10 backdrop-blur-sm rounded-2xl border border-white/20 hover:border-purple-400 hover:bg-white/15 transition-all group"
     >
       <div className="flex items-start justify-between mb-4">
-        <h3 className="text-lg font-semibold text-gray-900 line-clamp-2">
+        <h3 className="text-lg font-semibold text-white line-clamp-2 group-hover:text-purple-200 transition-colors">
           {survey.title}
         </h3>
         <span className={`px-2 py-1 text-xs font-medium rounded-full ${statusColors[survey.status]}`}>
@@ -38,32 +38,41 @@ export function SurveyCard({ survey }: SurveyCardProps) {
       </div>
       
       {survey.description && (
-        <p className="text-gray-600 text-sm mb-4 line-clamp-2">
+        <p className="text-purple-200 text-sm mb-4 line-clamp-2">
           {survey.description}
         </p>
       )}
       
+      {/* Eligibility Badge */}
+      {survey.eligibility && (
+        <div className="mb-4 p-2 bg-amber-500/20 rounded-lg border border-amber-500/30">
+          <p className="text-amber-200 text-xs font-medium flex items-center gap-1">
+            <span>🎯</span> Requirements Apply
+          </p>
+        </div>
+      )}
+      
       <div className="grid grid-cols-2 gap-4 text-sm">
         <div>
-          <span className="text-gray-500">Questions</span>
-          <p className="font-medium text-gray-900">{survey.questions.length}</p>
+          <span className="text-purple-300">Questions</span>
+          <p className="font-medium text-white">{survey.questions.length}</p>
         </div>
         <div>
-          <span className="text-gray-500">Responses</span>
-          <p className="font-medium text-gray-900">
+          <span className="text-purple-300">Responses</span>
+          <p className="font-medium text-white">
             {survey.currentResponses} / {survey.targetResponses}
           </p>
         </div>
         <div>
-          <span className="text-gray-500">Pool</span>
-          <p className="font-medium text-gray-900">
+          <span className="text-purple-300">Pool</span>
+          <p className="font-medium text-white">
             {survey.poolAmount} {survey.poolToken}
           </p>
         </div>
         <div>
-          <span className="text-gray-500">Reward</span>
-          <p className="font-medium text-green-600">
-            {rewardPerResponse} {survey.poolToken}
+          <span className="text-purple-300">Reward</span>
+          <p className="font-medium text-emerald-400">
+            💰 {rewardPerResponse} {survey.poolToken}
           </p>
         </div>
       </div>

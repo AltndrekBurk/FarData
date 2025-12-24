@@ -8,20 +8,25 @@ import { Survey, Answer } from '~/lib/db/schema';
 import { SurveyForm } from '~/components/survey/SurveyForm';
 import { coinbaseWallet } from 'wagmi/connectors';
 
+// SIWF Authentication Mode
+// Set to true for testing without real Farcaster auth
+// Set to false for production with real Neynar eligibility checks
+const TEST_MODE = false;
+
 /**
- * Survey detail and participation page.
+ * Study detail and participation page.
  * 
  * Per docs/llms-full.txt (Deferred Authentication):
  * - Let users explore and reach first value before prompting to connect
  * - Gate only when action requires identity
  * 
  * Per .cursorrules (Payment Flow):
- * 1. User submits survey
+ * 1. User submits study
  * 2. Verify wallet signature (RAM)
  * 3. Check eligibility via FID (RAM)
  * 4. Execute payment to wallet
  * 5. DELETE wallet + FID from RAM
- * 6. Store ONLY: surveyId, answers, timestamp, txHash
+ * 6. Store ONLY: studyId, answers, timestamp, txHash
  */
 export default function SurveyDetailPage() {
   const params = useParams();
@@ -65,7 +70,7 @@ export default function SurveyDetailPage() {
           setError(data.error);
         }
       } catch {
-        setError('Failed to load survey');
+        setError('Failed to load study');
       } finally {
         setLoading(false);
       }
@@ -82,9 +87,13 @@ export default function SurveyDetailPage() {
     if (!isConnected) {
       // Step 1: Connect wallet
       setAuthStep('wallet');
-      connect({ connector: coinbaseWallet({ appName: 'FarData Survey' }) });
+      connect({ connector: coinbaseWallet({ appName: 'FarData' }) });
+    } else if (TEST_MODE) {
+      // 🧪 TEST MODE: Skip SIWF, submit directly with wallet only
+      setAuthStep('submitting');
+      submitResponse(answers, address!, {}); // Empty SIWF data
     } else if (!siwfSuccess) {
-      // Step 2: Sign In With Farcaster
+      // Step 2: Sign In With Farcaster (PRODUCTION only)
       setAuthStep('siwf');
       signIn();
     } else if (address && siwfData) {
@@ -97,11 +106,18 @@ export default function SurveyDetailPage() {
   
   // Continue flow when wallet connects
   useEffect(() => {
-    if (pendingAnswers && authStep === 'wallet' && isConnected) {
-      setAuthStep('siwf');
-      signIn();
+    if (pendingAnswers && authStep === 'wallet' && isConnected && address) {
+      if (TEST_MODE) {
+        // 🧪 TEST MODE: Skip SIWF, submit directly
+        setAuthStep('submitting');
+        submitResponse(pendingAnswers, address, {});
+      } else {
+        setAuthStep('siwf');
+        signIn();
+      }
     }
-  }, [isConnected, authStep, pendingAnswers, signIn]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isConnected, authStep, pendingAnswers, signIn, address]);
   
   // Continue flow when SIWF completes
   useEffect(() => {
@@ -115,10 +131,17 @@ export default function SurveyDetailPage() {
   const submitResponse = async (
     answers: Answer[], 
     payoutAddress: string,
-    siwf: { message?: string; signature?: string; nonce?: string }
+    siwf: { 
+      message?: string; 
+      signature?: string; 
+      nonce?: string;
+      fid?: number;
+      custody?: `0x${string}`;
+    }
   ) => {
-    if (!siwf.message || !siwf.signature || !siwf.nonce) {
-      setError('SIWF authentication incomplete');
+    // Production mode: SIWF is required
+    if (!TEST_MODE && (!siwf.message || !siwf.signature || !siwf.nonce || !siwf.fid || !siwf.custody)) {
+      setError('Farcaster authentication incomplete. Please try again.');
       setAuthStep('none');
       return;
     }
@@ -133,9 +156,12 @@ export default function SurveyDetailPage() {
         body: JSON.stringify({
           answers,
           payoutAddress,
+          // SIWF authentication data
           siwfMessage: siwf.message,
           siwfSignature: siwf.signature,
           siwfNonce: siwf.nonce,
+          siwfAddress: siwf.custody, // Farcaster custody address
+          siwfFid: siwf.fid, // Farcaster ID for eligibility check
         }),
       });
       
@@ -146,11 +172,16 @@ export default function SurveyDetailPage() {
         setPendingAnswers(null);
         setAuthStep('none');
       } else {
-        setError(data.error);
+        // Show specific error for eligibility failures
+        if (data.error?.includes('Not eligible') || data.error?.includes('followers') || data.error?.includes('days old')) {
+          setError(`🎯 ${data.error}`);
+        } else {
+          setError(data.error);
+        }
         setAuthStep('none');
       }
     } catch {
-      setError('Failed to submit response');
+      setError('Failed to submit response. Please try again.');
       setAuthStep('none');
     } finally {
       setIsSubmitting(false);
@@ -174,7 +205,7 @@ export default function SurveyDetailPage() {
             onClick={() => router.push('/surveys')}
             className="px-4 py-2 bg-white text-indigo-900 rounded-lg font-medium"
           >
-            Back to Surveys
+            Back to Studies
           </button>
         </div>
       </div>
@@ -207,7 +238,7 @@ export default function SurveyDetailPage() {
             onClick={() => router.push('/surveys')}
             className="px-6 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl font-medium hover:shadow-lg transition-all"
           >
-            Browse More Surveys
+            Explore More Studies
           </button>
         </div>
       </div>
@@ -220,16 +251,16 @@ export default function SurveyDetailPage() {
         <div className="max-w-md mx-auto text-center bg-amber-50 p-8 rounded-3xl border-4 border-amber-100">
           <div className="text-6xl mb-4">🔒</div>
           <h1 className="text-2xl font-bold text-gray-900 mb-2 font-serif">
-            Survey Not Available
+            Study Not Available
           </h1>
           <p className="text-gray-600 mb-6">
-            This survey is currently {survey.status.toLowerCase()}.
+            This study is currently {survey.status.toLowerCase()}.
           </p>
           <button
             onClick={() => router.push('/surveys')}
             className="px-6 py-3 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl font-medium"
           >
-            Browse Active Surveys
+            Explore Active Studies
           </button>
         </div>
       </div>
@@ -249,7 +280,7 @@ export default function SurveyDetailPage() {
             onClick={() => router.push('/surveys')}
             className="text-indigo-200 hover:text-white mb-4 inline-flex items-center"
           >
-            ← Back to Surveys
+            ← Back to Studies
           </button>
           
           <div className="bg-amber-50 rounded-3xl border-4 border-amber-100 p-6">
@@ -277,19 +308,51 @@ export default function SurveyDetailPage() {
             
             {/* Eligibility Info */}
             {survey.eligibility && (
-              <div className="mt-4 p-4 bg-amber-100/50 rounded-xl">
-                <h3 className="font-medium text-gray-900 mb-2">Requirements:</h3>
-                <ul className="text-sm text-gray-600 space-y-1">
+              <div className="mt-4 p-4 bg-gradient-to-r from-amber-500/10 to-orange-500/10 rounded-xl border border-amber-500/20">
+                <h3 className="font-medium text-amber-800 mb-3 flex items-center gap-2">
+                  <span>🎯</span> Participation Requirements
+                </h3>
+                <ul className="text-sm text-amber-700 space-y-2">
                   {survey.eligibility.minFollowers && (
-                    <li>• Minimum {survey.eligibility.minFollowers} followers</li>
+                    <li className="flex items-center gap-2">
+                      <span className="w-5 h-5 rounded-full bg-amber-200 flex items-center justify-center text-xs">👥</span>
+                      Minimum {survey.eligibility.minFollowers} followers
+                    </li>
                   )}
                   {survey.eligibility.minAccountAgeDays && (
-                    <li>• Account at least {survey.eligibility.minAccountAgeDays} days old</li>
+                    <li className="flex items-center gap-2">
+                      <span className="w-5 h-5 rounded-full bg-amber-200 flex items-center justify-center text-xs">📅</span>
+                      Account at least {survey.eligibility.minAccountAgeDays} days old
+                    </li>
                   )}
                   {survey.eligibility.minCastCount && (
-                    <li>• Minimum {survey.eligibility.minCastCount} casts</li>
+                    <li className="flex items-center gap-2">
+                      <span className="w-5 h-5 rounded-full bg-amber-200 flex items-center justify-center text-xs">📝</span>
+                      Minimum {survey.eligibility.minCastCount} casts
+                    </li>
+                  )}
+                  {survey.eligibility.channelId && (
+                    <>
+                      <li className="flex items-center gap-2 pt-2 border-t border-amber-300/30">
+                        <span className="w-5 h-5 rounded-full bg-purple-200 flex items-center justify-center text-xs">📢</span>
+                        <span className="text-purple-700">Active in /{survey.eligibility.channelId} channel</span>
+                      </li>
+                      {survey.eligibility.minChannelCasts && (
+                        <li className="flex items-center gap-2 ml-7">
+                          <span className="text-purple-600">→ Min {survey.eligibility.minChannelCasts} casts in channel</span>
+                        </li>
+                      )}
+                      {survey.eligibility.mustBeChannelMember && (
+                        <li className="flex items-center gap-2 ml-7">
+                          <span className="text-purple-600">→ Must be channel member</span>
+                        </li>
+                      )}
+                    </>
                   )}
                 </ul>
+                <p className="mt-3 text-xs text-amber-600 bg-amber-100/50 px-2 py-1 rounded">
+                  💡 Eligibility is verified via Farcaster. Your identity is deleted after check.
+                </p>
               </div>
             )}
           </div>

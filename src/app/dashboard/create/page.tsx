@@ -14,8 +14,8 @@ interface QuestionForm {
 }
 
 /**
- * Create survey page.
- * Allows companies to create new surveys with questions.
+ * Create study page.
+ * Allows researchers to create new studies with questions.
  * Requires wallet connection for ownership verification.
  */
 /**
@@ -39,7 +39,7 @@ export default function CreateSurveyPage() {
   
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [poolAmount, setPoolAmount] = useState('0.01');
+  const [poolAmount, setPoolAmount] = useState('0');
   const [targetResponses, setTargetResponses] = useState(10);
   const [questions, setQuestions] = useState<QuestionForm[]>([
     { id: uuidv4(), text: '', options: [{ id: uuidv4(), text: '' }, { id: uuidv4(), text: '' }] }
@@ -99,7 +99,7 @@ export default function CreateSurveyPage() {
     
     // Require wallet connection
     if (!isConnected || !address) {
-      connect({ connector: coinbaseWallet({ appName: 'OGevent Survey' }) });
+      connect({ connector: coinbaseWallet({ appName: 'FarData' }) });
       setError('Please connect your wallet first');
       return;
     }
@@ -180,7 +180,7 @@ export default function CreateSurveyPage() {
         </Link>
         
         <h1 className="text-2xl font-bold text-gray-900 mt-4 mb-8">
-          Create Survey
+          Create Study
         </h1>
         
         {/* Wallet Connection Status */}
@@ -191,14 +191,14 @@ export default function CreateSurveyPage() {
               <p className="text-sm text-gray-500">
                 {isConnected 
                   ? `Connected: ${address?.slice(0, 6)}...${address?.slice(-4)}`
-                  : 'Connect wallet to create surveys'}
+                  : 'Connect wallet to create studies'}
               </p>
             </div>
             {!isConnected ? (
               <button
                 type="button"
-                onClick={() => connect({ connector: coinbaseWallet({ appName: 'OGevent Survey' }) })}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                onClick={() => connect({ connector: coinbaseWallet({ appName: 'FarData' }) })}
+                className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700"
               >
                 Connect Wallet
               </button>
@@ -230,7 +230,7 @@ export default function CreateSurveyPage() {
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                placeholder="Enter survey title"
+                placeholder="Enter study title"
                 required
               />
             </div>
@@ -243,7 +243,7 @@ export default function CreateSurveyPage() {
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                placeholder="Describe your survey (optional)"
+                placeholder="Describe your research study (optional)"
                 rows={3}
               />
             </div>
@@ -262,9 +262,9 @@ export default function CreateSurveyPage() {
                   type="number"
                   value={poolAmount}
                   onChange={(e) => setPoolAmount(e.target.value)}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  min="0.001"
-                  step="0.001"
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  min="0"
+                  step="0.0001"
                   required
                 />
               </div>
@@ -533,10 +533,10 @@ export default function CreateSurveyPage() {
               className={`flex-1 py-3 rounded-lg font-medium transition-all ${
                 isSubmitting
                   ? 'bg-gray-200 text-gray-500 cursor-not-allowed'
-                  : 'bg-blue-600 text-white hover:bg-blue-700'
+                  : 'bg-purple-600 text-white hover:bg-purple-700'
               }`}
             >
-              {isSubmitting ? 'Creating...' : 'Create Survey'}
+              {isSubmitting ? 'Creating...' : 'Create Study'}
             </button>
           </div>
         </form>

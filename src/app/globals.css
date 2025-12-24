@@ -1,8 +1,10 @@
 /**
- * DESIGN SYSTEM - Base Mini App Survey
+ * DESIGN SYSTEM - FarData Research Platform
  * 
  * This file contains the centralized design system for the mini app.
- * Uses Base blue (#0052FF) as primary color.
+ * Deep Purple (#7C3AED) as primary - Research/Data vibe
+ * Cyan (#06B6D4) as secondary - Tech/Modern
+ * Amber (#F59E0B) as accent - Reward/Achievement
  */
 
 @tailwind base;
@@ -10,16 +12,18 @@
 @tailwind utilities;
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
-  --primary: #0052FF;
-  --primary-dark: #0041CC;
+  --background: #0f0a1a;
+  --foreground: #f8fafc;
+  --primary: #7C3AED;
+  --primary-dark: #6D28D9;
+  --secondary: #06B6D4;
+  --accent: #F59E0B;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --background: #0f0a1a;
+    --foreground: #f8fafc;
   }
 }
 
@@ -40,7 +44,7 @@ body {
 
 @layer base {
   :root {
-    --radius: 0.5rem;
+    --radius: 0.75rem;
   }
 }
 
@@ -54,35 +58,86 @@ body {
     @apply mx-auto max-w-4xl px-4;
   }
 
+  /* Glassmorphism card */
+  .glass-card {
+    @apply bg-white/10 backdrop-blur-md rounded-2xl border border-white/20;
+  }
+
   /* Global card styles */
   .card {
-    @apply bg-white rounded-xl border border-gray-200 shadow-sm;
+    @apply bg-white/10 backdrop-blur-sm rounded-2xl border border-white/20 shadow-xl;
   }
 
   /* Global button styles */
   .btn {
-    @apply inline-flex items-center justify-center rounded-lg px-4 py-2 text-sm font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none;
+    @apply inline-flex items-center justify-center rounded-xl px-4 py-2 text-sm font-medium transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none;
   }
   
   .btn-primary {
-    @apply bg-blue-600 text-white hover:bg-blue-700 focus:ring-blue-500;
+    @apply bg-gradient-to-r from-purple-600 to-violet-600 text-white hover:from-purple-700 hover:to-violet-700 focus:ring-purple-500 shadow-lg hover:shadow-purple-500/25;
   }
   
   .btn-secondary {
-    @apply bg-gray-100 text-gray-900 hover:bg-gray-200 focus:ring-gray-500;
+    @apply bg-white/10 text-white hover:bg-white/20 focus:ring-white/50 backdrop-blur-sm;
   }
   
   .btn-outline {
-    @apply border border-gray-300 bg-transparent hover:bg-gray-50 focus:ring-gray-500;
+    @apply border border-white/30 bg-transparent text-white hover:bg-white/10 focus:ring-white/50;
   }
 
   /* Global input styles */
   .input {
-    @apply block w-full rounded-lg border border-gray-300 bg-white px-4 py-2 text-gray-900 placeholder-gray-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500;
+    @apply block w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-gray-900 placeholder-gray-500 focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/50;
   }
 
   /* Global loading spinner */
   .spinner {
-    @apply animate-spin rounded-full border-2 border-gray-300 border-t-blue-600;
+    @apply animate-spin rounded-full border-2 border-white/30 border-t-purple-500;
   }
+
+  /* Animated gradient background */
+  .gradient-bg {
+    background: linear-gradient(135deg, #0f0a1a 0%, #1e1033 25%, #2d1f4a 50%, #1e1033 75%, #0f0a1a 100%);
+    background-size: 400% 400%;
+    animation: gradient-shift 15s ease infinite;
+  }
+
+  /* Glow effect */
+  .glow {
+    box-shadow: 0 0 40px rgba(124, 58, 237, 0.3);
+  }
+
+  /* Pulse animation for rewards */
+  .pulse-glow {
+    animation: pulse-glow 2s ease-in-out infinite;
+  }
+}
+
+@layer utilities {
+  /* Text gradient */
+  .text-gradient {
+    @apply bg-gradient-to-r from-purple-400 via-pink-400 to-cyan-400 bg-clip-text text-transparent;
+  }
+
+  /* Shimmer effect */
+  .shimmer {
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
+    background-size: 200% 100%;
+    animation: shimmer 2s infinite;
+  }
+}
+
+@keyframes gradient-shift {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+@keyframes pulse-glow {
+  0%, 100% { box-shadow: 0 0 20px rgba(124, 58, 237, 0.4); }
+  50% { box-shadow: 0 0 40px rgba(124, 58, 237, 0.8); }
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
 }
