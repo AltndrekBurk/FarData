@@ -1,129 +1,125 @@
 'use client';
 
 import Link from 'next/link';
+import { Shield, Trash2, Zap, ExternalLink, ArrowLeft, ArrowRight } from 'lucide-react';
+import { PageLayout } from '~/components/ui/PageLayout';
+import { GlassCard } from '~/components/ui/GlassCard';
 
-/**
- * My Surveys / My Earnings page.
- * 
- * Per .cursorrules:
- * - "participant wallet address linked to responses" is FORBIDDEN
- * - Responses are stored anonymously without identity
- * 
- * This page explains the privacy-first approach.
- * Users can track their earnings via transaction hashes on Base.
- */
 export default function MySurveysPage() {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-indigo-950 via-purple-900 to-indigo-900 p-4">
-      <div className="max-w-2xl mx-auto py-8">
+    <PageLayout>
+      <div className="max-w-3xl mx-auto py-4">
         {/* Header */}
         <div className="flex items-center justify-between mb-8">
-          <h1 className="text-2xl font-bold text-white font-serif">My Earnings</h1>
+          <h1 className="text-3xl font-bold text-white">My Earnings</h1>
           <Link
             href="/"
-            className="px-4 py-2 text-indigo-200 hover:text-white transition-colors"
+            className="px-4 py-2 text-gray-400 hover:text-white transition-colors flex items-center gap-2 hover:bg-white/5 rounded-xl"
           >
-            ← Home
+            <ArrowLeft className="w-4 h-4" /> Home
           </Link>
         </div>
-        
+
         {/* Privacy First Card */}
-        <div className="bg-amber-50 rounded-3xl border-4 border-amber-100 p-8 text-center">
-          <div className="w-20 h-20 mx-auto mb-6 rounded-full bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center">
-            <svg className="w-10 h-10 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-            </svg>
+        <GlassCard variant="glow" className="p-8 text-center mb-8 relative overflow-hidden group">
+          <div className="absolute top-0 right-0 w-64 h-64 bg-accent/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2" />
+
+          <div className="w-20 h-20 mx-auto mb-6 rounded-2xl bg-gradient-to-br from-primary to-secondary flex items-center justify-center shadow-[0_0_30px_rgba(112,0,255,0.3)] animate-float">
+            <Shield className="w-10 h-10 text-white" />
           </div>
-          
-          <h2 className="text-2xl font-bold text-gray-900 mb-4 font-serif">
+
+          <h2 className="text-2xl font-bold text-white mb-4">
             Privacy First Design
           </h2>
-          
-          <p className="text-gray-600 mb-6 leading-relaxed">
-            FarData is built with <span className="font-semibold text-indigo-600">complete privacy</span> in mind. 
-            Your survey responses are stored <span className="font-semibold">anonymously</span> — 
+
+          <p className="text-gray-300 mb-8 leading-relaxed max-w-xl mx-auto">
+            FarData is built with <span className="font-semibold text-primary">complete privacy</span> in mind.
+            Your survey responses are stored <span className="font-semibold text-white">anonymously</span> —
             we never link your wallet address or Farcaster identity to your answers.
           </p>
-          
-          <div className="bg-indigo-50 rounded-2xl p-6 mb-6 text-left">
-            <h3 className="font-semibold text-gray-900 mb-3">What this means:</h3>
-            <ul className="space-y-3 text-gray-600">
+
+          <div className="bg-white/5 rounded-2xl p-6 mb-6 text-left border border-white/10">
+            <h3 className="font-semibold text-white mb-4 flex items-center gap-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
+              What this means
+            </h3>
+            <ul className="space-y-4 text-gray-400">
               <li className="flex items-start gap-3">
-                <span className="text-green-500 mt-0.5">✓</span>
-                <span>Your Farcaster identity (FID) is used only for eligibility verification, then <span className="font-medium">immediately deleted</span></span>
+                <div className="mt-1 w-4 h-4 rounded-full border border-accent/50 flex items-center justify-center text-accent text-[10px]">✓</div>
+                <span>Your Farcaster identity (FID) is used only for eligibility verification, then <span className="text-gray-200">immediately deleted</span></span>
               </li>
               <li className="flex items-start gap-3">
-                <span className="text-green-500 mt-0.5">✓</span>
-                <span>Your wallet address is used only to send your reward, then <span className="font-medium">never stored</span></span>
+                <div className="mt-1 w-4 h-4 rounded-full border border-accent/50 flex items-center justify-center text-accent text-[10px]">✓</div>
+                <span>Your wallet address is used only to send your reward, then <span className="text-gray-200">never stored</span></span>
               </li>
               <li className="flex items-start gap-3">
-                <span className="text-green-500 mt-0.5">✓</span>
+                <div className="mt-1 w-4 h-4 rounded-full border border-accent/50 flex items-center justify-center text-accent text-[10px]">✓</div>
                 <span>No one — including companies — can see which surveys you completed</span>
-              </li>
-              <li className="flex items-start gap-3">
-                <span className="text-green-500 mt-0.5">✓</span>
-                <span>Your rewards are sent directly to your wallet on Base</span>
               </li>
             </ul>
           </div>
-          
-          <div className="bg-amber-100/50 rounded-2xl p-6 mb-6 text-left">
-            <h3 className="font-semibold text-gray-900 mb-3">Track Your Earnings:</h3>
-            <p className="text-gray-600 mb-3">
-              After completing a survey, you&apos;ll receive a transaction hash. 
+
+          <GlassCard variant="dark" className="p-6 mb-8 text-left">
+            <h3 className="font-semibold text-white mb-2 flex items-center gap-2">
+              <Zap className="w-4 h-4 text-accent" /> Track Your Earnings
+            </h3>
+            <p className="text-sm text-gray-400 mb-4">
+              After completing a survey, you'll receive a transaction hash.
               Use it to track your payment on Base:
             </p>
             <a
               href="https://basescan.org"
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 px-4 py-2 bg-white rounded-xl text-indigo-600 hover:bg-indigo-50 transition-colors font-medium"
+              className="inline-flex items-center gap-2 px-4 py-2 bg-white/5 hover:bg-white/10 text-primary rounded-xl transition-all border border-white/5 hover:border-primary/20 text-sm"
             >
-              <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-              </svg>
+              <ExternalLink className="w-4 h-4" />
               View on BaseScan
             </a>
-          </div>
-          
+          </GlassCard>
+
           <Link
             href="/surveys"
-            className="inline-flex items-center justify-center gap-2 px-8 py-4 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-2xl font-semibold hover:shadow-lg transition-all"
+            className="inline-flex items-center justify-center gap-2 px-8 py-4 bg-gradient-to-r from-secondary to-primary text-white rounded-xl font-bold shadow-lg shadow-purple-900/20 hover:shadow-purple-900/40 hover:scale-[1.02] transition-all"
           >
             Browse Surveys
-            <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
-            </svg>
+            <ArrowRight className="w-5 h-5" />
           </Link>
-        </div>
-        
+        </GlassCard>
+
         {/* Why Privacy Matters */}
-        <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-5 text-center">
-            <div className="text-3xl mb-2">🔒</div>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <GlassCard variant="dark" className="p-5 text-center hover:bg-white/5 transition-colors">
+            <div className="w-12 h-12 rounded-xl bg-white/5 flex items-center justify-center mx-auto mb-3 text-2xl">
+              <Shield className="w-6 h-6 text-gray-400" />
+            </div>
             <h3 className="font-medium text-white mb-1">No Tracking</h3>
-            <p className="text-sm text-indigo-200">
-              Your identity is never linked to your responses
+            <p className="text-xs text-gray-500">
+              Identity never linked to responses
             </p>
-          </div>
-          
-          <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-5 text-center">
-            <div className="text-3xl mb-2">🗑️</div>
+          </GlassCard>
+
+          <GlassCard variant="dark" className="p-5 text-center hover:bg-white/5 transition-colors">
+            <div className="w-12 h-12 rounded-xl bg-white/5 flex items-center justify-center mx-auto mb-3 text-2xl">
+              <Trash2 className="w-6 h-6 text-gray-400" />
+            </div>
             <h3 className="font-medium text-white mb-1">Instant Deletion</h3>
-            <p className="text-sm text-indigo-200">
-              FID & wallet deleted after each survey
+            <p className="text-xs text-gray-500">
+              Data deleted after verification
             </p>
-          </div>
-          
-          <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-5 text-center">
-            <div className="text-3xl mb-2">⚡</div>
+          </GlassCard>
+
+          <GlassCard variant="dark" className="p-5 text-center hover:bg-white/5 transition-colors">
+            <div className="w-12 h-12 rounded-xl bg-white/5 flex items-center justify-center mx-auto mb-3 text-2xl">
+              <Zap className="w-6 h-6 text-gray-400" />
+            </div>
             <h3 className="font-medium text-white mb-1">Direct Payments</h3>
-            <p className="text-sm text-indigo-200">
-              Rewards sent straight to your wallet
+            <p className="text-xs text-gray-500">
+              Sent straight to your wallet
             </p>
-          </div>
+          </GlassCard>
         </div>
       </div>
-    </div>
+    </PageLayout>
   );
 }

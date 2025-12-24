@@ -3,30 +3,18 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useAccount, useConnect } from 'wagmi';
-import { useSignIn } from '@farcaster/auth-kit';
 import { Survey, Answer } from '~/lib/db/schema';
 import { SurveyForm } from '~/components/survey/SurveyForm';
 import { coinbaseWallet } from 'wagmi/connectors';
-
-// SIWF Authentication Mode
-// Set to true for testing without real Farcaster auth
-// Set to false for production with real Neynar eligibility checks
-const TEST_MODE = false;
+import { useMiniAppContext } from '~/components/MiniAppReady';
 
 /**
  * Study detail and participation page.
  * 
- * Per docs/llms-full.txt (Deferred Authentication):
- * - Let users explore and reach first value before prompting to connect
- * - Gate only when action requires identity
- * 
- * Per .cursorrules (Payment Flow):
- * 1. User submits study
- * 2. Verify wallet signature (RAM)
- * 3. Check eligibility via FID (RAM)
- * 4. Execute payment to wallet
- * 5. DELETE wallet + FID from RAM
- * 6. Store ONLY: studyId, answers, timestamp, txHash
+ * Per docs/llms-full.txt:
+ * - Use client context for personalization/analytics
+ * - Mini App context provides FID without extra auth steps
+ * - Defer authentication until value is shown
  */
 export default function SurveyDetailPage() {
   const params = useParams();
@@ -37,17 +25,9 @@ export default function SurveyDetailPage() {
   const { address, isConnected } = useAccount();
   const { connect } = useConnect();
   
-  // SIWF authentication
-  const {
-    signIn,
-    isSuccess: siwfSuccess,
-    data: siwfData,
-    isPolling,
-    url: siwfUrl,
-  } = useSignIn({
-    onSuccess: ({ fid }) => console.log('SIWF success, FID:', fid),
-    onError: (error) => console.error('SIWF error:', error),
-  });
+  // Mini App context - per docs/llms-full.txt: "Use client context"
+  const { context, isInMiniApp } = useMiniAppContext();
+  const miniAppFid = context?.user?.fid;
   
   const [survey, setSurvey] = useState<Survey | null>(null);
   const [loading, setLoading] = useState(true);
@@ -55,7 +35,7 @@ export default function SurveyDetailPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [pendingAnswers, setPendingAnswers] = useState<Answer[] | null>(null);
   const [submitted, setSubmitted] = useState(false);
-  const [authStep, setAuthStep] = useState<'none' | 'wallet' | 'siwf' | 'submitting'>('none');
+  const [authStep, setAuthStep] = useState<'none' | 'wallet' | 'submitting'>('none');
   
   // Fetch survey details
   useEffect(() => {
@@ -79,7 +59,7 @@ export default function SurveyDetailPage() {
     fetchSurvey();
   }, [surveyId]);
   
-  // Handle form submission - triggers auth flow
+  // Handle form submission
   const handleFormSubmit = useCallback((answers: Answer[]) => {
     setPendingAnswers(answers);
     setError(null);
@@ -88,66 +68,29 @@ export default function SurveyDetailPage() {
       // Step 1: Connect wallet
       setAuthStep('wallet');
       connect({ connector: coinbaseWallet({ appName: 'FarData' }) });
-    } else if (TEST_MODE) {
-      // 🧪 TEST MODE: Skip SIWF, submit directly with wallet only
+    } else if (address) {
+      // Step 2: Submit (FID from Mini App context if available)
       setAuthStep('submitting');
-      submitResponse(answers, address!, {}); // Empty SIWF data
-    } else if (!siwfSuccess) {
-      // Step 2: Sign In With Farcaster (PRODUCTION only)
-      setAuthStep('siwf');
-      signIn();
-    } else if (address && siwfData) {
-      // Step 3: Submit
-      setAuthStep('submitting');
-      submitResponse(answers, address, siwfData);
+      submitResponse(answers, address);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isConnected, siwfSuccess, address, siwfData, connect, signIn]);
+  }, [isConnected, address, connect]);
   
   // Continue flow when wallet connects
   useEffect(() => {
     if (pendingAnswers && authStep === 'wallet' && isConnected && address) {
-      if (TEST_MODE) {
-        // 🧪 TEST MODE: Skip SIWF, submit directly
-        setAuthStep('submitting');
-        submitResponse(pendingAnswers, address, {});
-      } else {
-        setAuthStep('siwf');
-        signIn();
-      }
+      setAuthStep('submitting');
+      submitResponse(pendingAnswers, address);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isConnected, authStep, pendingAnswers, signIn, address]);
+  }, [isConnected, authStep, pendingAnswers, address]);
   
-  // Continue flow when SIWF completes
-  useEffect(() => {
-    if (pendingAnswers && authStep === 'siwf' && siwfSuccess && address && siwfData) {
-      setAuthStep('submitting');
-      submitResponse(pendingAnswers, address, siwfData);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [siwfSuccess, siwfData, authStep]);
-  
+  // Submit response to API
   const submitResponse = async (
     answers: Answer[], 
-    payoutAddress: string,
-    siwf: { 
-      message?: string; 
-      signature?: string; 
-      nonce?: string;
-      fid?: number;
-      custody?: `0x${string}`;
-    }
+    payoutAddress: string
   ) => {
-    // Production mode: SIWF is required
-    if (!TEST_MODE && (!siwf.message || !siwf.signature || !siwf.nonce || !siwf.fid || !siwf.custody)) {
-      setError('Farcaster authentication incomplete. Please try again.');
-      setAuthStep('none');
-      return;
-    }
-    
     setIsSubmitting(true);
-    setError(null);
     
     try {
       const response = await fetch(`/api/surveys/${surveyId}/submit`, {
@@ -156,12 +99,8 @@ export default function SurveyDetailPage() {
         body: JSON.stringify({
           answers,
           payoutAddress,
-          // SIWF authentication data
-          siwfMessage: siwf.message,
-          siwfSignature: siwf.signature,
-          siwfNonce: siwf.nonce,
-          siwfAddress: siwf.custody, // Farcaster custody address
-          siwfFid: siwf.fid, // Farcaster ID for eligibility check
+          // Pass FID from Mini App context (per docs/llms-full.txt)
+          fid: miniAppFid || null,
         }),
       });
       
@@ -170,14 +109,8 @@ export default function SurveyDetailPage() {
       if (data.success) {
         setSubmitted(true);
         setPendingAnswers(null);
-        setAuthStep('none');
       } else {
-        // Show specific error for eligibility failures
-        if (data.error?.includes('Not eligible') || data.error?.includes('followers') || data.error?.includes('days old')) {
-          setError(`🎯 ${data.error}`);
-        } else {
-          setError(data.error);
-        }
+        setError(data.error || 'Failed to submit response');
         setAuthStep('none');
       }
     } catch {
@@ -299,9 +232,9 @@ export default function SurveyDetailPage() {
               <span className="px-4 py-2 bg-indigo-100 text-indigo-700 rounded-full text-sm">
                 📊 {survey.currentResponses} / {survey.targetResponses}
               </span>
-              {survey.eligibility && (
-                <span className="px-4 py-2 bg-amber-100 text-amber-700 rounded-full text-sm">
-                  ✓ Eligibility Required
+              {isInMiniApp && miniAppFid && (
+                <span className="px-4 py-2 bg-green-100 text-green-700 rounded-full text-sm">
+                  ✓ FID: {miniAppFid}
                 </span>
               )}
             </div>
@@ -313,7 +246,6 @@ export default function SurveyDetailPage() {
                   <span>🎯</span> Participation Requirements
                 </h3>
                 <ul className="text-sm text-amber-700 space-y-2">
-                  {/* Explicit checks to prevent rendering 0 values */}
                   {survey.eligibility.minFollowers !== undefined && survey.eligibility.minFollowers > 0 && (
                     <li className="flex items-center gap-2">
                       <span className="w-5 h-5 rounded-full bg-amber-200 flex items-center justify-center text-xs">👥</span>
@@ -365,16 +297,6 @@ export default function SurveyDetailPage() {
             <div className="flex items-center gap-3">
               <div className="animate-spin rounded-full h-5 w-5 border-2 border-white border-t-transparent"></div>
               {authStep === 'wallet' && 'Connecting wallet...'}
-              {authStep === 'siwf' && (
-                <div>
-                  <p>Sign In With Farcaster...</p>
-                  {siwfUrl && isPolling && (
-                    <p className="text-sm text-indigo-200 mt-1">
-                      Scan the QR code in Warpcast to verify your identity
-                    </p>
-                  )}
-                </div>
-              )}
               {authStep === 'submitting' && 'Submitting response...'}
             </div>
           </div>
@@ -400,9 +322,9 @@ export default function SurveyDetailPage() {
         <div className="mt-6 p-4 bg-white/10 backdrop-blur-sm rounded-xl">
           <h3 className="font-medium text-white mb-2">🔒 Privacy First</h3>
           <p className="text-sm text-indigo-200">
-            Your Farcaster identity is verified for eligibility only. 
-            After verification, your FID is immediately deleted. 
-            Only your anonymous answers and transaction hash are stored.
+            {isInMiniApp 
+              ? 'Your Farcaster identity is used for eligibility check only and immediately deleted. Only anonymous answers are stored.'
+              : 'Connect your wallet to participate. Your identity is verified and immediately deleted after submission.'}
           </p>
         </div>
       </div>

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useDisconnect } from 'wagmi';
+import { Search, Database, Wallet, Plus, LogOut, User, BarChart, Shield, Zap, Lock, ChevronRight } from 'lucide-react';
 import { APP_NAME } from '~/lib/constants';
 import { GlassCard } from '~/components/ui/GlassCard';
 import { DataBackground } from '~/components/ui/DataBackground';
@@ -39,9 +40,7 @@ export function Dashboard({ pfpUrl, displayName, fid, address, isInMiniApp, isCo
                             />
                         ) : (
                             <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary to-secondary flex items-center justify-center shadow-lg border border-white/10">
-                                <svg className="w-8 h-8 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                                </svg>
+                                <User className="w-8 h-8 text-white" />
                             </div>
                         )}
 
@@ -70,9 +69,7 @@ export function Dashboard({ pfpUrl, displayName, fid, address, isInMiniApp, isCo
                                 className="p-2 text-gray-400 hover:text-red-400 hover:bg-red-400/10 rounded-lg transition-colors"
                                 title="Disconnect"
                             >
-                                <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-                                </svg>
+                                <LogOut className="w-5 h-5" />
                             </button>
                         )}
                     </div>
@@ -83,29 +80,29 @@ export function Dashboard({ pfpUrl, displayName, fid, address, isInMiniApp, isCo
                     <button
                         onClick={() => setActiveTab('participant')}
                         className={`flex-1 py-2.5 rounded-lg text-sm font-semibold transition-all relative overflow-hidden ${activeTab === 'participant'
-                                ? 'text-white shadow-lg'
-                                : 'text-gray-400 hover:text-white'
+                            ? 'text-white shadow-lg'
+                            : 'text-gray-400 hover:text-white'
                             }`}
                     >
                         {activeTab === 'participant' && (
                             <div className="absolute inset-0 bg-gradient-to-r from-secondary to-primary opacity-80" />
                         )}
                         <span className="relative z-10 flex items-center justify-center gap-2">
-                            🔬 Participate
+                            <Search className="w-4 h-4" /> Participate
                         </span>
                     </button>
                     <button
                         onClick={() => setActiveTab('researcher')}
                         className={`flex-1 py-2.5 rounded-lg text-sm font-semibold transition-all relative overflow-hidden ${activeTab === 'researcher'
-                                ? 'text-white shadow-lg'
-                                : 'text-gray-400 hover:text-white'
+                            ? 'text-white shadow-lg'
+                            : 'text-gray-400 hover:text-white'
                             }`}
                     >
                         {activeTab === 'researcher' && (
                             <div className="absolute inset-0 bg-gradient-to-r from-secondary to-primary opacity-80" />
                         )}
                         <span className="relative z-10 flex items-center justify-center gap-2">
-                            📊 Researcher
+                            <Database className="w-4 h-4" /> Researcher
                         </span>
                     </button>
                 </div>
@@ -117,17 +114,15 @@ export function Dashboard({ pfpUrl, displayName, fid, address, isInMiniApp, isCo
                             <Link href="/surveys" className="block">
                                 <GlassCard hoverEffect className="p-5 group">
                                     <div className="flex items-center gap-4">
-                                        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary to-blue-600 flex items-center justify-center text-xl shadow-lg group-hover:scale-110 transition-transform">
-                                            🔬
+                                        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary to-blue-600 flex items-center justify-center text-white shadow-lg group-hover:scale-110 transition-transform">
+                                            <Search className="w-6 h-6" />
                                         </div>
                                         <div className="flex-1">
                                             <h3 className="text-lg font-bold text-white mb-1 group-hover:text-primary transition-colors">Explore Studies</h3>
                                             <p className="text-gray-400 text-xs">Participate & Earn ETH</p>
                                         </div>
                                         <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center group-hover:bg-primary group-hover:text-black transition-all">
-                                            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                                            </svg>
+                                            <ChevronRight className="w-5 h-5" />
                                         </div>
                                     </div>
                                 </GlassCard>
@@ -136,17 +131,15 @@ export function Dashboard({ pfpUrl, displayName, fid, address, isInMiniApp, isCo
                             <Link href="/my-surveys" className="block">
                                 <GlassCard hoverEffect className="p-5 group">
                                     <div className="flex items-center gap-4">
-                                        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-accent to-orange-500 flex items-center justify-center text-xl shadow-lg group-hover:scale-110 transition-transform">
-                                            💰
+                                        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-accent to-orange-500 flex items-center justify-center text-white shadow-lg group-hover:scale-110 transition-transform">
+                                            <Wallet className="w-6 h-6" />
                                         </div>
                                         <div className="flex-1">
                                             <h3 className="text-lg font-bold text-white mb-1 group-hover:text-accent transition-colors">My Earnings</h3>
                                             <p className="text-gray-400 text-xs">Track your rewards</p>
                                         </div>
                                         <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center group-hover:bg-accent group-hover:text-black transition-all">
-                                            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                                            </svg>
+                                            <ChevronRight className="w-5 h-5" />
                                         </div>
                                     </div>
                                 </GlassCard>
@@ -157,17 +150,15 @@ export function Dashboard({ pfpUrl, displayName, fid, address, isInMiniApp, isCo
                             <Link href="/dashboard" className="block">
                                 <GlassCard hoverEffect className="p-5 group">
                                     <div className="flex items-center gap-4">
-                                        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-secondary to-purple-600 flex items-center justify-center text-xl shadow-lg group-hover:scale-110 transition-transform">
-                                            📊
+                                        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-secondary to-purple-600 flex items-center justify-center text-white shadow-lg group-hover:scale-110 transition-transform">
+                                            <BarChart className="w-6 h-6" />
                                         </div>
                                         <div className="flex-1">
                                             <h3 className="text-lg font-bold text-white mb-1 group-hover:text-secondary transition-colors">Research Dashboard</h3>
                                             <p className="text-gray-400 text-xs">Analytics & Management</p>
                                         </div>
                                         <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center group-hover:bg-secondary group-hover:text-white transition-all">
-                                            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                                            </svg>
+                                            <ChevronRight className="w-5 h-5" />
                                         </div>
                                     </div>
                                 </GlassCard>
@@ -176,17 +167,15 @@ export function Dashboard({ pfpUrl, displayName, fid, address, isInMiniApp, isCo
                             <Link href="/dashboard/create" className="block">
                                 <GlassCard hoverEffect className="p-5 group">
                                     <div className="flex items-center gap-4">
-                                        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-pink-500 to-rose-500 flex items-center justify-center text-xl shadow-lg group-hover:scale-110 transition-transform">
-                                            ✨
+                                        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-pink-500 to-rose-500 flex items-center justify-center text-white shadow-lg group-hover:scale-110 transition-transform">
+                                            <Plus className="w-6 h-6" />
                                         </div>
                                         <div className="flex-1">
                                             <h3 className="text-lg font-bold text-white mb-1 group-hover:text-pink-400 transition-colors">Create Study</h3>
                                             <p className="text-gray-400 text-xs">Launch new research</p>
                                         </div>
                                         <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center group-hover:bg-pink-500 group-hover:text-white transition-all">
-                                            <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-                                            </svg>
+                                            <ChevronRight className="w-5 h-5" />
                                         </div>
                                     </div>
                                 </GlassCard>
@@ -197,16 +186,16 @@ export function Dashboard({ pfpUrl, displayName, fid, address, isInMiniApp, isCo
 
                 {/* Stats Row */}
                 <div className="grid grid-cols-3 gap-3 pt-4">
-                    <GlassCard variant="dark" className="p-3 text-center">
-                        <div className="text-xl mb-1">🔒</div>
+                    <GlassCard variant="dark" className="p-3 text-center flex flex-col items-center justify-center">
+                        <Lock className="w-6 h-6 mb-1 text-gray-400" />
                         <div className="text-[10px] text-gray-400 font-medium uppercase">Private</div>
                     </GlassCard>
-                    <GlassCard variant="dark" className="p-3 text-center">
-                        <div className="text-xl mb-1">⚡</div>
+                    <GlassCard variant="dark" className="p-3 text-center flex flex-col items-center justify-center">
+                        <Zap className="w-6 h-6 mb-1 text-gray-400" />
                         <div className="text-[10px] text-gray-400 font-medium uppercase">Instant</div>
                     </GlassCard>
-                    <GlassCard variant="dark" className="p-3 text-center">
-                        <div className="text-xl mb-1">🔐</div>
+                    <GlassCard variant="dark" className="p-3 text-center flex flex-col items-center justify-center">
+                        <Shield className="w-6 h-6 mb-1 text-gray-400" />
                         <div className="text-[10px] text-gray-400 font-medium uppercase">Secure</div>
                     </GlassCard>
                 </div>

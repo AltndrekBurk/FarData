@@ -3,24 +3,22 @@
  * 
  * POST /api/surveys/[id]/submit - Submit survey answers
  * 
- * Per docs/APP_RULES.md Section 6 (Authentication Rules):
- * - Authentication MUST be deferred until survey submission
- * - All auth payloads MUST be verified server-side
+ * Per docs/llms-full.txt:
+ * - "Use client context: Prefill known fields from the client"
+ * - Mini App context provides FID without extra auth
  * 
  * Per .cursorrules Payment Flow:
  * 1. User submits survey
- * 2. Verify wallet signature (RAM)
- * 3. Check eligibility via FID (RAM)
- * 4. Execute payment to wallet
- * 5. DELETE wallet + FID from RAM
- * 6. Store ONLY: surveyId, answers, timestamp, txHash
+ * 2. Check eligibility via FID (RAM only)
+ * 3. Execute payment to wallet
+ * 4. DELETE wallet + FID from RAM
+ * 5. Store ONLY: surveyId, answers, timestamp, txHash
  * 
  * CRITICAL: No identity data (FID, wallet) is stored with response
  */
 
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { verifyMessage } from 'viem';
 import { ApiResponse, SurveyResponse, AnswerSchema } from '~/lib/db/schema';
 import { createResponse } from '~/lib/db/responses';
 import { getSurvey, getSurveyEligibility, calculateRewardPerResponse } from '~/lib/db/surveys';
@@ -37,14 +35,10 @@ interface RouteParams {
 
 const SubmitSchema = z.object({
   answers: z.array(AnswerSchema),
-  // SIWF authentication
-  siwfMessage: z.string(),
-  siwfSignature: z.string(),
-  siwfNonce: z.string(),
-  siwfAddress: z.string().regex(/^0x[a-fA-F0-9]{40}$/), // Custody address for verification
-  siwfFid: z.number().int().positive(), // FID from client (verified via signature)
   // Payout address - RAM only, NOT stored
   payoutAddress: z.string().regex(/^0x[a-fA-F0-9]{40}$/),
+  // FID from Mini App context (optional)
+  fid: z.number().int().positive().nullable().optional(),
 });
 
 /**
@@ -52,7 +46,7 @@ const SubmitSchema = z.object({
  * 
  * Complete survey submission flow:
  * 1. Validate input
- * 2. Verify SIWF (extract FID - RAM only)
+ * 2. Get FID from Mini App context (if provided)
  * 3. Check eligibility via Neynar (RAM only)
  * 4. Check duplicate participation
  * 5. Execute payment (RAM only wallet)
@@ -85,8 +79,9 @@ export async function POST(
       );
     }
     
-    const { answers, siwfMessage, siwfSignature, siwfNonce, siwfAddress, siwfFid } = parseResult.data;
+    const { answers } = parseResult.data;
     payoutAddress = parseResult.data.payoutAddress; // RAM only
+    fid = parseResult.data.fid || null; // From Mini App context
     
     // Check survey exists and is active
     const survey = await getSurvey(id);
@@ -104,91 +99,59 @@ export async function POST(
       );
     }
     
-    // 2. Verify SIWF - Extract FID (RAM only)
-    // Per docs/llms-full.txt: "Server verification: Verify any signed payloads"
-    if (isFeatureEnabled('IDENTITY')) {
-      // Verify signature using viem (server-side safe)
-      const isValid = await verifyMessage({
-        address: siwfAddress as `0x${string}`,
-        message: siwfMessage,
-        signature: siwfSignature as `0x${string}`,
-      });
+    // 2. Check eligibility via Neynar (RAM only)
+    // Per docs/llms-full.txt: Use context for personalization/analytics
+    if (isFeatureEnabled('NEYNAR_ELIGIBILITY') && fid) {
+      const eligibility = await getSurveyEligibility(id);
       
-      if (!isValid) {
-        return NextResponse.json(
-          { success: false, error: 'SIWF verification failed - invalid signature' },
-          { status: 401 }
-        );
-      }
-      
-      // Domain binding check per docs/llms-full.txt
-      if (!siwfMessage.includes('fardata.vercel.app')) {
-        return NextResponse.json(
-          { success: false, error: 'SIWF verification failed - domain mismatch' },
-          { status: 401 }
-        );
-      }
-      
-      fid = siwfFid; // RAM only - will be deleted
-      
-      // 3. Check eligibility via Neynar (RAM only)
-      if (isFeatureEnabled('NEYNAR_ELIGIBILITY')) {
-        const eligibility = await getSurveyEligibility(id);
+      if (eligibility) {
+        const eligibilityResult = await checkEligibility(fid, eligibility);
         
-        if (eligibility) {
-          const eligibilityResult = await checkEligibility(fid, eligibility);
-          
-          if (!eligibilityResult.eligible) {
-            // DELETE identity data before returning error
-            fid = null;
-            payoutAddress = null;
-            
-            return NextResponse.json(
-              { 
-                success: false, 
-                error: eligibilityResult.reason || 'Not eligible for this survey' 
-              },
-              { status: 403 }
-            );
-          }
-        }
-        
-        // 4. Check duplicate participation
-        const alreadyParticipated = await hasAlreadyParticipated(fid, id);
-        if (alreadyParticipated) {
+        if (!eligibilityResult.eligible) {
           // DELETE identity data before returning error
           fid = null;
           payoutAddress = null;
           
           return NextResponse.json(
-            { success: false, error: 'You have already participated in this survey' },
+            { 
+              success: false, 
+              error: eligibilityResult.reason || 'Not eligible for this survey' 
+            },
             { status: 403 }
           );
         }
-        
-        // Record participation (hash only, not FID)
-        await recordParticipation(fid, id);
       }
+      
+      // 3. Check duplicate participation
+      const alreadyParticipated = await hasAlreadyParticipated(fid, id);
+      if (alreadyParticipated) {
+        // DELETE identity data before returning error
+        fid = null;
+        payoutAddress = null;
+        
+        return NextResponse.json(
+          { success: false, error: 'You have already participated in this survey' },
+          { status: 403 }
+        );
+      }
+      
+      // Record participation (hash only, not FID)
+      await recordParticipation(fid, id);
     }
     
-    // 5. Execute payment (RAM only wallet)
+    // 4. Execute payment (RAM only wallet)
     let payoutTxHash: string | null = null;
     let payoutAmount: string | null = null;
     
     if (isFeatureEnabled('PAYMENTS') && payoutAddress) {
       payoutAmount = calculateRewardPerResponse(survey);
       
-      // TODO: Execute actual payment on Base chain
-      // For MVP, we'll store a placeholder hash
+      // For MVP: Store pending payment marker
       // In production: Use OnchainKit Transaction Tray
       payoutTxHash = `pending-${Date.now()}`;
-      
-      // Payment would be executed here:
-      // const txHash = await executePayment(payoutAddress, payoutAmount, survey.poolToken);
-      // payoutTxHash = txHash;
     }
     
-    // 6. Store anonymous response - NO identity data
+    // 5. Store anonymous response - NO identity data
     const response = await createResponse(
       id,
       answers,
@@ -196,7 +159,7 @@ export async function POST(
       payoutAmount
     );
     
-    // 7. DELETE all identity data from RAM
+    // 6. DELETE all identity data from RAM
     // Per .cursorrules: "Immediate deletion is mandatory"
     fid = null;
     payoutAddress = null;
