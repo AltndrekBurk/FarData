@@ -61,6 +61,10 @@ export async function processRewardPayout(
 
 /**
  * Get all pending payouts for a survey.
+ * 
+ * NOTE: Per .cursorrules, payoutAddress is NOT stored with responses.
+ * Payments are executed at submission time (one-time, RAM only).
+ * This function now only returns response IDs for tracking purposes.
  */
 export async function listPendingPayouts(surveyId: string) {
   requireFeature('PAYMENTS');
@@ -77,10 +81,12 @@ export async function listPendingPayouts(surveyId: string) {
     surveyId,
     rewardPerResponse: amountEther,
     rewardPerResponseWei: amountWei.toString(),
+    // Per .cursorrules: "participant wallet address linked to responses" is FORBIDDEN
+    // Only response IDs are returned, no payout addresses
     pendingPayouts: pendingResponses.map(r => ({
       responseId: r.id,
-      payoutAddress: r.payoutAddress,
       submittedAt: r.submittedAt,
+      // payoutAddress is NOT stored - payment happens at submission time
     })),
     totalPending: pendingResponses.length,
     totalPendingAmount: formatEther(amountWei * BigInt(pendingResponses.length)),
@@ -90,9 +96,14 @@ export async function listPendingPayouts(surveyId: string) {
 /**
  * Prepare payout transaction parameters.
  * Used by OnchainKit for transaction execution.
+ * 
+ * NOTE: Per .cursorrules, payoutAddress is NOT stored with responses.
+ * This function now requires the payout address to be passed in (from RAM).
+ * Payment happens at submission time, not retroactively.
  */
 export async function preparePayoutTransaction(
-  responseId: string
+  responseId: string,
+  payoutAddress: `0x${string}` // Must be passed from RAM at submission time
 ): Promise<{
   to: `0x${string}`;
   value: bigint;
@@ -112,7 +123,7 @@ export async function preparePayoutTransaction(
   const { amountWei } = await getRewardAmount(response.surveyId);
   
   return {
-    to: response.payoutAddress as `0x${string}`,
+    to: payoutAddress, // Passed in, not stored
     value: amountWei,
     responseId,
   };
