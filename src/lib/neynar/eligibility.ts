@@ -92,10 +92,42 @@ export async function checkEligibility(
   // Guard - ensure feature is enabled
   requireNeynarEligibility();
   
-  // 🧪 TEST MODE: Skip Neynar API and always pass eligibility
+  // 🧪 TEST MODE: Use mock profile data instead of Neynar API
   if (isTestMode()) {
-    console.log(`[TEST MODE] Bypassing Neynar eligibility check for FID: ${fid}`);
-    console.log(`[TEST MODE] Criteria would have been:`, criteria);
+    console.log(`[TEST MODE] Using mock profile for FID: ${fid}`);
+    console.log(`[TEST MODE] Eligibility criteria:`, criteria);
+    
+    // Mock profile data for testing
+    // Simulates an "average" Farcaster user
+    const mockProfile = {
+      fid,
+      followerCount: 150, // Mock: 150 followers
+      registeredAt: new Date(Date.now() - 90 * 24 * 60 * 60 * 1000), // Mock: 90 days old
+      castCount: 50, // Mock: 50 casts
+    };
+    
+    console.log(`[TEST MODE] Mock profile:`, mockProfile);
+    
+    // Actually check eligibility with mock data
+    if (criteria.minFollowers !== undefined && mockProfile.followerCount < criteria.minFollowers) {
+      console.log(`[TEST MODE] ❌ Failed: minFollowers (${mockProfile.followerCount} < ${criteria.minFollowers})`);
+      return { eligible: false, reason: `[TEST] Need ${criteria.minFollowers} followers (mock has ${mockProfile.followerCount})` };
+    }
+    
+    if (criteria.minAccountAgeDays !== undefined) {
+      const ageDays = Math.floor((Date.now() - mockProfile.registeredAt.getTime()) / (1000 * 60 * 60 * 24));
+      if (ageDays < criteria.minAccountAgeDays) {
+        console.log(`[TEST MODE] ❌ Failed: minAccountAgeDays (${ageDays} < ${criteria.minAccountAgeDays})`);
+        return { eligible: false, reason: `[TEST] Need ${criteria.minAccountAgeDays} day old account (mock has ${ageDays})` };
+      }
+    }
+    
+    if (criteria.minCastCount !== undefined && mockProfile.castCount < criteria.minCastCount) {
+      console.log(`[TEST MODE] ❌ Failed: minCastCount (${mockProfile.castCount} < ${criteria.minCastCount})`);
+      return { eligible: false, reason: `[TEST] Need ${criteria.minCastCount} casts (mock has ${mockProfile.castCount})` };
+    }
+    
+    console.log(`[TEST MODE] ✅ Eligibility passed with mock data`);
     return { eligible: true };
   }
   

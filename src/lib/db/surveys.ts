@@ -31,11 +31,17 @@ let testDataInitialized = false;
 
 /**
  * Create a new survey.
- * Status starts as DRAFT.
+ * 
+ * Normal mode: Status starts as DRAFT, requires funding.
+ * Test mode: Status starts as ACTIVE, mock funding applied.
+ * 
  * ownerAddress is required for access control.
  * eligibility criteria is optional (Phase 1).
  */
 export async function createSurvey(input: CreateSurveyInput): Promise<Survey> {
+  // 🧪 TEST MODE: Auto-activate surveys without payment
+  const testMode = isTestMode();
+  
   const survey: Survey = {
     id: uuidv4(),
     title: input.title,
@@ -45,13 +51,20 @@ export async function createSurvey(input: CreateSurveyInput): Promise<Survey> {
     poolToken: input.poolToken,
     targetResponses: input.targetResponses,
     currentResponses: 0,
-    status: SurveyStatus.DRAFT,
-    paymentTxHash: null,
+    // Test mode: Start as ACTIVE, Normal: Start as DRAFT
+    status: testMode ? SurveyStatus.ACTIVE : SurveyStatus.DRAFT,
+    // Test mode: Mock payment tx hash
+    paymentTxHash: testMode ? `test-pool-funded-${Date.now()}` : null,
     ownerAddress: input.ownerAddress,
     eligibility: input.eligibility || null,
     createdAt: new Date(),
     closedAt: null,
   };
+  
+  if (testMode) {
+    console.log(`[TEST MODE] Survey created and auto-activated: ${survey.id}`);
+    console.log(`[TEST MODE] Eligibility criteria:`, input.eligibility || 'None');
+  }
   
   surveys.set(survey.id, survey);
   return survey;
