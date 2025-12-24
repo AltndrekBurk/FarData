@@ -16,7 +16,7 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { createAppClient, viemConnector } from '@farcaster/auth-kit';
+import { verifyMessage } from 'viem';
 import { ApiResponse } from '~/lib/db/schema';
 import { requireFeature } from '~/lib/config';
 
@@ -24,6 +24,8 @@ interface SIWFVerifyRequest {
   message: string;
   signature: `0x${string}`;
   nonce: string;
+  address: `0x${string}`;
+  fid: number;
 }
 
 interface SIWFVerifyResponse {
@@ -50,6 +52,40 @@ function cleanExpiredNonces() {
 }
 
 /**
+ * Parse SIWE message to extract domain and nonce
+ */
+function parseSiweMessage(message: string): { domain?: string; nonce?: string; uri?: string } {
+  const lines = message.split('\n');
+  let domain: string | undefined;
+  let nonce: string | undefined;
+  let uri: string | undefined;
+  
+  for (const line of lines) {
+    if (line.startsWith('URI:')) {
+      uri = line.replace('URI:', '').trim();
+      try {
+        domain = new URL(uri).hostname;
+      } catch {
+        // Invalid URI
+      }
+    }
+    if (line.startsWith('Nonce:')) {
+      nonce = line.replace('Nonce:', '').trim();
+    }
+  }
+  
+  // Also check first line for domain
+  if (!domain && lines[0]) {
+    const match = lines[0].match(/^(.+) wants you to sign in/);
+    if (match) {
+      domain = match[1];
+    }
+  }
+  
+  return { domain, nonce, uri };
+}
+
+/**
  * POST /api/auth/siwf
  * 
  * Verify a Sign In With Farcaster message.
@@ -58,6 +94,9 @@ function cleanExpiredNonces() {
  * Per .cursorrules:
  * - FID may exist in RAM only
  * - FID must be deleted after eligibility check
+ * 
+ * Per docs/llms-full.txt:
+ * - Server-side verification with replay protection
  */
 export async function POST(
   request: NextRequest
@@ -66,12 +105,12 @@ export async function POST(
     requireFeature('IDENTITY');
     
     const body: SIWFVerifyRequest = await request.json();
-    const { message, signature, nonce } = body;
+    const { message, signature, nonce, address, fid } = body;
     
     // Validate inputs
-    if (!message || !signature || !nonce) {
+    if (!message || !signature || !nonce || !address || !fid) {
       return NextResponse.json(
-        { success: false, error: 'Missing message, signature, or nonce' },
+        { success: false, error: 'Missing required fields' },
         { status: 400 }
       );
     }
@@ -85,23 +124,35 @@ export async function POST(
       );
     }
     
-    // Create Farcaster app client for verification
-    const appClient = createAppClient({
-      ethereum: viemConnector(),
-    });
+    // Parse SIWE message to verify domain binding
+    const parsed = parseSiweMessage(message);
     
-    // Verify the SIWF message
-    const verifyResult = await appClient.verifySignInMessage({
+    // Domain binding check per docs/llms-full.txt
+    if (parsed.domain && !parsed.domain.includes('fardata.vercel.app')) {
+      return NextResponse.json(
+        { success: false, error: 'Invalid domain in SIWE message' },
+        { status: 400 }
+      );
+    }
+    
+    // Verify nonce matches
+    if (parsed.nonce && parsed.nonce !== nonce) {
+      return NextResponse.json(
+        { success: false, error: 'Nonce mismatch' },
+        { status: 400 }
+      );
+    }
+    
+    // Verify signature using viem (server-side safe)
+    const isValid = await verifyMessage({
+      address,
       message,
       signature,
-      nonce,
-      domain: 'fardata.vercel.app',
-      acceptAuthAddress: true, // Accept auth address signatures
     });
     
-    if (!verifyResult.success) {
+    if (!isValid) {
       return NextResponse.json(
-        { success: false, error: 'SIWF verification failed' },
+        { success: false, error: 'Invalid signature' },
         { status: 401 }
       );
     }
@@ -109,16 +160,6 @@ export async function POST(
     // Mark nonce as used (expires in 5 minutes)
     usedNonces.add(nonce);
     nonceExpiry.set(nonce, Date.now() + 5 * 60 * 1000);
-    
-    // Extract FID only - other profile data is forbidden per .cursorrules
-    const fid = verifyResult.fid;
-    
-    if (!fid) {
-      return NextResponse.json(
-        { success: false, error: 'FID not found in verification result' },
-        { status: 400 }
-      );
-    }
     
     // Return ONLY fid - nothing else
     // Per .cursorrules "FORBIDDEN (even temporarily): username, bio, profile image"

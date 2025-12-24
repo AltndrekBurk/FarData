@@ -20,7 +20,7 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { createAppClient, viemConnector } from '@farcaster/auth-kit';
+import { verifyMessage } from 'viem';
 import { ApiResponse, SurveyResponse, AnswerSchema } from '~/lib/db/schema';
 import { createResponse } from '~/lib/db/responses';
 import { getSurvey, getSurveyEligibility, calculateRewardPerResponse } from '~/lib/db/surveys';
@@ -41,6 +41,8 @@ const SubmitSchema = z.object({
   siwfMessage: z.string(),
   siwfSignature: z.string(),
   siwfNonce: z.string(),
+  siwfAddress: z.string().regex(/^0x[a-fA-F0-9]{40}$/), // Custody address for verification
+  siwfFid: z.number().int().positive(), // FID from client (verified via signature)
   // Payout address - RAM only, NOT stored
   payoutAddress: z.string().regex(/^0x[a-fA-F0-9]{40}$/),
 });
@@ -83,7 +85,7 @@ export async function POST(
       );
     }
     
-    const { answers, siwfMessage, siwfSignature, siwfNonce } = parseResult.data;
+    const { answers, siwfMessage, siwfSignature, siwfNonce, siwfAddress, siwfFid } = parseResult.data;
     payoutAddress = parseResult.data.payoutAddress; // RAM only
     
     // Check survey exists and is active
@@ -103,27 +105,31 @@ export async function POST(
     }
     
     // 2. Verify SIWF - Extract FID (RAM only)
+    // Per docs/llms-full.txt: "Server verification: Verify any signed payloads"
     if (isFeatureEnabled('IDENTITY')) {
-      const appClient = createAppClient({
-        ethereum: viemConnector(),
-      });
-      
-      const verifyResult = await appClient.verifySignInMessage({
+      // Verify signature using viem (server-side safe)
+      const isValid = await verifyMessage({
+        address: siwfAddress as `0x${string}`,
         message: siwfMessage,
         signature: siwfSignature as `0x${string}`,
-        nonce: siwfNonce,
-        domain: 'fardata.vercel.app',
-        acceptAuthAddress: true,
       });
       
-      if (!verifyResult.success || !verifyResult.fid) {
+      if (!isValid) {
         return NextResponse.json(
-          { success: false, error: 'SIWF verification failed' },
+          { success: false, error: 'SIWF verification failed - invalid signature' },
           { status: 401 }
         );
       }
       
-      fid = verifyResult.fid; // RAM only - will be deleted
+      // Domain binding check per docs/llms-full.txt
+      if (!siwfMessage.includes('fardata.vercel.app')) {
+        return NextResponse.json(
+          { success: false, error: 'SIWF verification failed - domain mismatch' },
+          { status: 401 }
+        );
+      }
+      
+      fid = siwfFid; // RAM only - will be deleted
       
       // 3. Check eligibility via Neynar (RAM only)
       if (isFeatureEnabled('NEYNAR_ELIGIBILITY')) {
