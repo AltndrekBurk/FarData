@@ -1,12 +1,12 @@
 /**
  * Survey CRUD operations.
  * 
- * Uses Vercel KV (Redis) for production persistence.
- * Falls back to in-memory storage if KV is not configured.
+ * Uses Vercel Blob for production persistence.
+ * Falls back to in-memory storage if Blob is not configured.
  */
 
 import { v4 as uuidv4 } from 'uuid';
-import { kv } from '@vercel/kv';
+import { put, list, del } from '@vercel/blob';
 import { 
   Survey, 
   SurveyStatus, 
@@ -18,12 +18,11 @@ import {
 // Storage Layer
 // =====================
 
-const SURVEY_PREFIX = 'survey:';
-const SURVEYS_LIST_KEY = 'surveys:all';
+const SURVEYS_FILE = 'data/surveys.json';
 
-// Check if Vercel KV is configured
-const isKVConfigured = () => {
-  return !!(process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN);
+// Check if Vercel Blob is configured
+const isBlobConfigured = () => {
+  return !!process.env.BLOB_READ_WRITE_TOKEN;
 };
 
 // Fallback in-memory storage for development
@@ -35,48 +34,101 @@ const memoryStorage: Map<string, Survey> = globalThis.__surveys || new Map();
 globalThis.__surveys = memoryStorage;
 
 // =====================
-// KV Operations
+// Blob Operations
 // =====================
 
-async function kvSet(key: string, value: Survey): Promise<void> {
-  if (isKVConfigured()) {
-    await kv.set(key, JSON.stringify(value));
-    // Add to list
-    await kv.sadd(SURVEYS_LIST_KEY, key);
-  } else {
-    memoryStorage.set(key, value);
+async function loadSurveysFromBlob(): Promise<Map<string, Survey>> {
+  if (!isBlobConfigured()) {
+    return memoryStorage;
   }
-}
 
-async function kvGet(key: string): Promise<Survey | null> {
-  if (isKVConfigured()) {
-    const data = await kv.get<string>(key);
-    if (data) {
-      const survey = typeof data === 'string' ? JSON.parse(data) : data;
-      // Restore Date objects
-      survey.createdAt = new Date(survey.createdAt);
-      if (survey.closedAt) survey.closedAt = new Date(survey.closedAt);
-      return survey as Survey;
-    }
-    return null;
-  } else {
-    return memoryStorage.get(key) || null;
-  }
-}
-
-async function kvGetAll(): Promise<Survey[]> {
-  if (isKVConfigured()) {
-    const keys = await kv.smembers(SURVEYS_LIST_KEY);
-    if (!keys || keys.length === 0) return [];
+  try {
+    // List blobs to find our file
+    const { blobs } = await list({ prefix: 'data/' });
+    const surveyBlob = blobs.find(b => b.pathname === SURVEYS_FILE);
     
-    const surveys: Survey[] = [];
-    for (const key of keys) {
-      const survey = await kvGet(key as string);
-      if (survey) surveys.push(survey);
+    if (!surveyBlob) {
+      return new Map();
     }
+
+    // Fetch the JSON content
+    const response = await fetch(surveyBlob.url);
+    const data = await response.json();
+    
+    // Convert to Map and restore Date objects
+    const surveys = new Map<string, Survey>();
+    for (const [id, survey] of Object.entries(data)) {
+      const s = survey as Survey;
+      s.createdAt = new Date(s.createdAt);
+      if (s.closedAt) s.closedAt = new Date(s.closedAt);
+      surveys.set(id, s);
+    }
+    
     return surveys;
-  } else {
-    return Array.from(memoryStorage.values());
+  } catch (error) {
+    console.error('[Blob] Error loading surveys:', error);
+    return new Map();
+  }
+}
+
+async function saveSurveysToBlob(surveys: Map<string, Survey>): Promise<void> {
+  if (!isBlobConfigured()) {
+    return;
+  }
+
+  try {
+    // Convert Map to object for JSON
+    const data: Record<string, Survey> = {};
+    for (const [id, survey] of surveys) {
+      data[id] = survey;
+    }
+
+    // Delete old blob if exists
+    try {
+      const { blobs } = await list({ prefix: 'data/' });
+      const oldBlob = blobs.find(b => b.pathname === SURVEYS_FILE);
+      if (oldBlob) {
+        await del(oldBlob.url);
+      }
+    } catch {
+      // Ignore delete errors
+    }
+
+    // Upload new blob
+    await put(SURVEYS_FILE, JSON.stringify(data), {
+      access: 'public',
+      addRandomSuffix: false,
+    });
+    
+    console.log('[Blob] Surveys saved successfully');
+  } catch (error) {
+    console.error('[Blob] Error saving surveys:', error);
+    throw error;
+  }
+}
+
+// Cache for performance
+let surveysCache: Map<string, Survey> | null = null;
+let cacheTimestamp = 0;
+const CACHE_TTL = 5000; // 5 seconds
+
+async function getSurveysMap(): Promise<Map<string, Survey>> {
+  if (isBlobConfigured()) {
+    const now = Date.now();
+    if (!surveysCache || now - cacheTimestamp > CACHE_TTL) {
+      surveysCache = await loadSurveysFromBlob();
+      cacheTimestamp = now;
+    }
+    return surveysCache;
+  }
+  return memoryStorage;
+}
+
+async function updateSurveysMap(surveys: Map<string, Survey>): Promise<void> {
+  if (isBlobConfigured()) {
+    await saveSurveysToBlob(surveys);
+    surveysCache = surveys;
+    cacheTimestamp = Date.now();
   }
 }
 
@@ -86,11 +138,10 @@ async function kvGetAll(): Promise<Survey[]> {
 
 /**
  * Create a new survey.
- * Status starts as DRAFT.
- * ownerAddress is required for access control.
- * eligibility criteria is optional (Phase 1).
  */
 export async function createSurvey(input: CreateSurveyInput): Promise<Survey> {
+  const surveys = await getSurveysMap();
+  
   const survey: Survey = {
     id: uuidv4(),
     title: input.title,
@@ -108,8 +159,10 @@ export async function createSurvey(input: CreateSurveyInput): Promise<Survey> {
     closedAt: null,
   };
   
-  await kvSet(SURVEY_PREFIX + survey.id, survey);
-  console.log(`[Storage] Survey created: ${survey.id} (KV: ${isKVConfigured()})`);
+  surveys.set(survey.id, survey);
+  await updateSurveysMap(surveys);
+  
+  console.log(`[Storage] Survey created: ${survey.id} (Blob: ${isBlobConfigured()})`);
   return survey;
 }
 
@@ -117,23 +170,25 @@ export async function createSurvey(input: CreateSurveyInput): Promise<Survey> {
  * Get a survey by ID.
  */
 export async function getSurvey(id: string): Promise<Survey | null> {
-  return await kvGet(SURVEY_PREFIX + id);
+  const surveys = await getSurveysMap();
+  return surveys.get(id) || null;
 }
 
 /**
  * Get eligibility criteria for a survey.
  */
 export async function getSurveyEligibility(id: string): Promise<EligibilityCriteria | null> {
-  const survey = await kvGet(SURVEY_PREFIX + id);
+  const surveys = await getSurveysMap();
+  const survey = surveys.get(id);
   return survey?.eligibility || null;
 }
 
 /**
  * Get all surveys.
- * Optionally filter by status.
  */
 export async function listSurveys(status?: SurveyStatus): Promise<Survey[]> {
-  const allSurveys = await kvGetAll();
+  const surveys = await getSurveysMap();
+  const allSurveys = Array.from(surveys.values());
   
   if (status) {
     return allSurveys.filter(s => s.status === status);
@@ -144,16 +199,15 @@ export async function listSurveys(status?: SurveyStatus): Promise<Survey[]> {
 
 /**
  * Update survey status.
- * Validates state transitions.
  */
 export async function updateSurveyStatus(
   id: string, 
   newStatus: SurveyStatus
 ): Promise<Survey | null> {
-  const survey = await kvGet(SURVEY_PREFIX + id);
+  const surveys = await getSurveysMap();
+  const survey = surveys.get(id);
   if (!survey) return null;
   
-  // Validate state transitions
   const validTransitions: Record<SurveyStatus, SurveyStatus[]> = {
     [SurveyStatus.DRAFT]: [SurveyStatus.PENDING_PAYMENT],
     [SurveyStatus.PENDING_PAYMENT]: [SurveyStatus.ACTIVE, SurveyStatus.DRAFT],
@@ -171,7 +225,8 @@ export async function updateSurveyStatus(
     survey.closedAt = new Date();
   }
   
-  await kvSet(SURVEY_PREFIX + id, survey);
+  surveys.set(id, survey);
+  await updateSurveysMap(surveys);
   return survey;
 }
 
@@ -182,7 +237,8 @@ export async function activateSurvey(
   id: string, 
   txHash: string
 ): Promise<Survey | null> {
-  const survey = await kvGet(SURVEY_PREFIX + id);
+  const surveys = await getSurveysMap();
+  const survey = surveys.get(id);
   if (!survey) return null;
   
   if (survey.status !== SurveyStatus.PENDING_PAYMENT) {
@@ -192,16 +248,17 @@ export async function activateSurvey(
   survey.status = SurveyStatus.ACTIVE;
   survey.paymentTxHash = txHash;
   
-  await kvSet(SURVEY_PREFIX + id, survey);
+  surveys.set(id, survey);
+  await updateSurveysMap(surveys);
   return survey;
 }
 
 /**
  * Increment response count.
- * Auto-closes if target reached.
  */
 export async function incrementResponseCount(id: string): Promise<Survey | null> {
-  const survey = await kvGet(SURVEY_PREFIX + id);
+  const surveys = await getSurveysMap();
+  const survey = surveys.get(id);
   if (!survey) return null;
   
   if (survey.status !== SurveyStatus.ACTIVE) {
@@ -210,41 +267,40 @@ export async function incrementResponseCount(id: string): Promise<Survey | null>
   
   survey.currentResponses += 1;
   
-  // Auto-close if target reached
   if (survey.currentResponses >= survey.targetResponses) {
     survey.status = SurveyStatus.CLOSED;
     survey.closedAt = new Date();
   }
   
-  await kvSet(SURVEY_PREFIX + id, survey);
+  surveys.set(id, survey);
+  await updateSurveysMap(surveys);
   return survey;
 }
 
 /**
  * Submit survey to pending payment status.
- * Called when company finishes configuring the survey.
  */
 export async function submitForPayment(id: string): Promise<Survey | null> {
-  const survey = await kvGet(SURVEY_PREFIX + id);
+  const surveys = await getSurveysMap();
+  const survey = surveys.get(id);
   if (!survey) return null;
   
   if (survey.status !== SurveyStatus.DRAFT) {
     throw new Error('Only DRAFT surveys can be submitted for payment');
   }
   
-  // Validate survey has questions
   if (survey.questions.length === 0) {
     throw new Error('Survey must have at least one question');
   }
   
   survey.status = SurveyStatus.PENDING_PAYMENT;
-  await kvSet(SURVEY_PREFIX + id, survey);
+  surveys.set(id, survey);
+  await updateSurveysMap(surveys);
   return survey;
 }
 
 /**
  * Calculate reward per response.
- * Simple equal split - no identity weighting.
  */
 export function calculateRewardPerResponse(survey: Survey): string {
   const poolAmount = parseFloat(survey.poolAmount);
@@ -254,20 +310,20 @@ export function calculateRewardPerResponse(survey: Survey): string {
 
 /**
  * Check if an address owns a survey.
- * Used for access control on dashboard.
  */
 export async function isOwner(surveyId: string, address: string): Promise<boolean> {
-  const survey = await kvGet(SURVEY_PREFIX + surveyId);
+  const surveys = await getSurveysMap();
+  const survey = surveys.get(surveyId);
   if (!survey) return false;
   return survey.ownerAddress.toLowerCase() === address.toLowerCase();
 }
 
 /**
  * Get all surveys owned by an address.
- * Used for company dashboard listing.
  */
 export async function listSurveysByOwner(ownerAddress: string): Promise<Survey[]> {
-  const allSurveys = await kvGetAll();
+  const surveys = await getSurveysMap();
+  const allSurveys = Array.from(surveys.values());
   return allSurveys.filter(
     s => s.ownerAddress.toLowerCase() === ownerAddress.toLowerCase()
   );

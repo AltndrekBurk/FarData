@@ -1,18 +1,14 @@
 /**
  * Response CRUD operations.
  * 
- * Uses Vercel KV (Redis) for production persistence.
- * Falls back to in-memory storage if KV is not configured.
+ * Uses Vercel Blob for production persistence.
+ * Falls back to in-memory storage if Blob is not configured.
  * 
  * CRITICAL: No identity data is stored. All responses are anonymous.
- * 
- * Per .cursorrules:
- * - "participant wallet address linked to responses" is FORBIDDEN
- * - Only txHash stored for payment verification
  */
 
 import { v4 as uuidv4 } from 'uuid';
-import { kv } from '@vercel/kv';
+import { put, list, del } from '@vercel/blob';
 import { 
   SurveyResponse, 
   Answer,
@@ -26,15 +22,14 @@ import { getSurvey, incrementResponseCount } from './surveys';
 // Storage Layer
 // =====================
 
-const RESPONSE_PREFIX = 'response:';
-const SURVEY_RESPONSES_PREFIX = 'survey_responses:';
+const RESPONSES_FILE = 'data/responses.json';
 
-// Check if Vercel KV is configured
-const isKVConfigured = () => {
-  return !!(process.env.KV_REST_API_URL && process.env.KV_REST_API_TOKEN);
+// Check if Vercel Blob is configured
+const isBlobConfigured = () => {
+  return !!process.env.BLOB_READ_WRITE_TOKEN;
 };
 
-// Fallback in-memory storage for development
+// Fallback in-memory storage
 declare global {
   // eslint-disable-next-line no-var
   var __responses: Map<string, SurveyResponse> | undefined;
@@ -43,47 +38,94 @@ const memoryStorage: Map<string, SurveyResponse> = globalThis.__responses || new
 globalThis.__responses = memoryStorage;
 
 // =====================
-// KV Operations
+// Blob Operations
 // =====================
 
-async function kvSetResponse(response: SurveyResponse): Promise<void> {
-  const key = RESPONSE_PREFIX + response.id;
-  if (isKVConfigured()) {
-    await kv.set(key, JSON.stringify(response));
-    // Add to survey's response list
-    await kv.sadd(SURVEY_RESPONSES_PREFIX + response.surveyId, response.id);
-  } else {
-    memoryStorage.set(response.id, response);
+async function loadResponsesFromBlob(): Promise<Map<string, SurveyResponse>> {
+  if (!isBlobConfigured()) {
+    return memoryStorage;
   }
-}
 
-async function kvGetResponse(id: string): Promise<SurveyResponse | null> {
-  if (isKVConfigured()) {
-    const data = await kv.get<string>(RESPONSE_PREFIX + id);
-    if (data) {
-      const response = typeof data === 'string' ? JSON.parse(data) : data;
-      response.submittedAt = new Date(response.submittedAt);
-      return response as SurveyResponse;
-    }
-    return null;
-  } else {
-    return memoryStorage.get(id) || null;
-  }
-}
-
-async function kvGetResponsesBySurvey(surveyId: string): Promise<SurveyResponse[]> {
-  if (isKVConfigured()) {
-    const responseIds = await kv.smembers(SURVEY_RESPONSES_PREFIX + surveyId);
-    if (!responseIds || responseIds.length === 0) return [];
+  try {
+    const { blobs } = await list({ prefix: 'data/' });
+    const responseBlob = blobs.find(b => b.pathname === RESPONSES_FILE);
     
-    const responses: SurveyResponse[] = [];
-    for (const id of responseIds) {
-      const response = await kvGetResponse(id as string);
-      if (response) responses.push(response);
+    if (!responseBlob) {
+      return new Map();
     }
+
+    const response = await fetch(responseBlob.url);
+    const data = await response.json();
+    
+    const responses = new Map<string, SurveyResponse>();
+    for (const [id, resp] of Object.entries(data)) {
+      const r = resp as SurveyResponse;
+      r.submittedAt = new Date(r.submittedAt);
+      responses.set(id, r);
+    }
+    
     return responses;
-  } else {
-    return Array.from(memoryStorage.values()).filter(r => r.surveyId === surveyId);
+  } catch (error) {
+    console.error('[Blob] Error loading responses:', error);
+    return new Map();
+  }
+}
+
+async function saveResponsesToBlob(responses: Map<string, SurveyResponse>): Promise<void> {
+  if (!isBlobConfigured()) {
+    return;
+  }
+
+  try {
+    const data: Record<string, SurveyResponse> = {};
+    for (const [id, response] of responses) {
+      data[id] = response;
+    }
+
+    try {
+      const { blobs } = await list({ prefix: 'data/' });
+      const oldBlob = blobs.find(b => b.pathname === RESPONSES_FILE);
+      if (oldBlob) {
+        await del(oldBlob.url);
+      }
+    } catch {
+      // Ignore delete errors
+    }
+
+    await put(RESPONSES_FILE, JSON.stringify(data), {
+      access: 'public',
+      addRandomSuffix: false,
+    });
+    
+    console.log('[Blob] Responses saved successfully');
+  } catch (error) {
+    console.error('[Blob] Error saving responses:', error);
+    throw error;
+  }
+}
+
+// Cache
+let responsesCache: Map<string, SurveyResponse> | null = null;
+let cacheTimestamp = 0;
+const CACHE_TTL = 5000;
+
+async function getResponsesMap(): Promise<Map<string, SurveyResponse>> {
+  if (isBlobConfigured()) {
+    const now = Date.now();
+    if (!responsesCache || now - cacheTimestamp > CACHE_TTL) {
+      responsesCache = await loadResponsesFromBlob();
+      cacheTimestamp = now;
+    }
+    return responsesCache;
+  }
+  return memoryStorage;
+}
+
+async function updateResponsesMap(responses: Map<string, SurveyResponse>): Promise<void> {
+  if (isBlobConfigured()) {
+    await saveResponsesToBlob(responses);
+    responsesCache = responses;
+    cacheTimestamp = Date.now();
   }
 }
 
@@ -93,12 +135,7 @@ async function kvGetResponsesBySurvey(surveyId: string): Promise<SurveyResponse[
 
 /**
  * Create a new response.
- * Increments the survey's response count.
- * 
  * CRITICAL: No identity data is stored.
- * - FID: Not stored
- * - wallet address: Not stored (only used for payment execution)
- * - Only txHash stored for payment verification
  */
 export async function createResponse(
   surveyId: string,
@@ -106,7 +143,6 @@ export async function createResponse(
   payoutTxHash: string | null,
   payoutAmount: string | null
 ): Promise<SurveyResponse> {
-  // Validate survey exists and is active
   const survey = await getSurvey(surveyId);
   if (!survey) {
     throw new Error('Survey not found');
@@ -115,7 +151,7 @@ export async function createResponse(
     throw new Error('Survey is not active');
   }
   
-  // Validate all questions are answered
+  // Validate answers
   const questionIds = new Set(survey.questions.map(q => q.id));
   const answeredIds = new Set(answers.map(a => a.questionId));
   
@@ -129,7 +165,6 @@ export async function createResponse(
     }
   }
   
-  // Validate answer options exist
   for (const answer of answers) {
     const question = survey.questions.find(q => q.id === answer.questionId);
     if (!question) {
@@ -137,11 +172,12 @@ export async function createResponse(
     }
     const optionExists = question.options.some(o => o.id === answer.selectedOptionId);
     if (!optionExists) {
-      throw new Error(`Option ${answer.selectedOptionId} not found for question ${answer.questionId}`);
+      throw new Error(`Option ${answer.selectedOptionId} not found`);
     }
   }
   
-  // Create response - NO identity data stored
+  const responses = await getResponsesMap();
+  
   const response: SurveyResponse = {
     id: uuidv4(),
     surveyId,
@@ -151,10 +187,11 @@ export async function createResponse(
     submittedAt: new Date(),
   };
   
-  await kvSetResponse(response);
-  console.log(`[Storage] Response created: ${response.id} (KV: ${isKVConfigured()})`);
+  responses.set(response.id, response);
+  await updateResponsesMap(responses);
   
-  // Increment survey response count
+  console.log(`[Storage] Response created: ${response.id} (Blob: ${isBlobConfigured()})`);
+  
   await incrementResponseCount(surveyId);
   
   return response;
@@ -164,14 +201,16 @@ export async function createResponse(
  * Get a response by ID.
  */
 export async function getResponse(id: string): Promise<SurveyResponse | null> {
-  return await kvGetResponse(id);
+  const responses = await getResponsesMap();
+  return responses.get(id) || null;
 }
 
 /**
  * Get all responses for a survey.
  */
 export async function getResponsesBySurvey(surveyId: string): Promise<SurveyResponse[]> {
-  return await kvGetResponsesBySurvey(surveyId);
+  const responses = await getResponsesMap();
+  return Array.from(responses.values()).filter(r => r.surveyId === surveyId);
 }
 
 /**
@@ -182,40 +221,35 @@ export async function markResponsePaid(
   txHash: string, 
   amount: string
 ): Promise<SurveyResponse | null> {
-  const response = await kvGetResponse(id);
+  const responses = await getResponsesMap();
+  const response = responses.get(id);
   if (!response) return null;
   
   response.payoutTxHash = txHash;
   response.payoutAmount = amount;
   
-  await kvSetResponse(response);
+  responses.set(id, response);
+  await updateResponsesMap(responses);
   return response;
 }
 
 /**
  * Get aggregated analytics for a survey.
  * NO per-user data is included.
- * 
- * Per .cursorrules: Only aggregated/anonymized data
- * Companies see distribution + eligibility criteria applied, never individuals
  */
 export async function getSurveyAnalytics(surveyId: string): Promise<SurveyAnalytics | null> {
   const survey = await getSurvey(surveyId);
   if (!survey) return null;
   
-  const surveyResponses = await kvGetResponsesBySurvey(surveyId);
+  const surveyResponses = await getResponsesBySurvey(surveyId);
   
-  // Calculate question-level statistics
   const questionStats: QuestionAnalytics[] = survey.questions.map(question => {
-    // Count option selections
     const optionDistribution: Record<string, number> = {};
     
-    // Initialize all options with 0
     for (const option of question.options) {
       optionDistribution[option.id] = 0;
     }
     
-    // Count actual selections
     for (const response of surveyResponses) {
       const answer = response.answers.find(a => a.questionId === question.id);
       if (answer) {
@@ -231,8 +265,6 @@ export async function getSurveyAnalytics(surveyId: string): Promise<SurveyAnalyt
     };
   });
   
-  // Build participant quality stats (aggregate only)
-  // Per .cursorrules: Companies see aggregated confidence, distribution, averages - never individuals
   const participantQuality: ParticipantQualityStats = {
     eligibilityCriteria: survey.eligibility || null,
     totalParticipants: surveyResponses.length,
@@ -249,10 +281,10 @@ export async function getSurveyAnalytics(surveyId: string): Promise<SurveyAnalyt
 }
 
 /**
- * Get pending payouts (responses without payout tx hash).
+ * Get pending payouts.
  */
 export async function getPendingPayouts(surveyId: string): Promise<SurveyResponse[]> {
-  const surveyResponses = await kvGetResponsesBySurvey(surveyId);
+  const surveyResponses = await getResponsesBySurvey(surveyId);
   return surveyResponses.filter(r => !r.payoutTxHash);
 }
 
@@ -260,6 +292,6 @@ export async function getPendingPayouts(surveyId: string): Promise<SurveyRespons
  * Get response count for a survey.
  */
 export async function getResponseCount(surveyId: string): Promise<number> {
-  const surveyResponses = await kvGetResponsesBySurvey(surveyId);
+  const surveyResponses = await getResponsesBySurvey(surveyId);
   return surveyResponses.length;
 }
