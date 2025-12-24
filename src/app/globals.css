@@ -1,10 +1,14 @@
 /**
  * DESIGN SYSTEM - FarData Research Platform
  * 
- * This file contains the centralized design system for the mini app.
- * Deep Purple (#7C3AED) as primary - Research/Data vibe
- * Cyan (#06B6D4) as secondary - Tech/Modern
- * Amber (#F59E0B) as accent - Reward/Achievement
+ * Theme: "Organic Data"
+ * Concept: Data as a living, glowing entity in a deep void.
+ * 
+ * Palette:
+ * - Background: Deep Void (#050510)
+ * - Primary: Data Stream Cyan (#00F0FF)
+ * - Secondary: Bioluminescent Purple (#7000FF)
+ * - Accent: Success Green (#00FF94) / Alert Amber (#FFB000)
  */
 
 @tailwind base;
@@ -12,132 +16,77 @@
 @tailwind utilities;
 
 :root {
-  --background: #0f0a1a;
-  --foreground: #f8fafc;
-  --primary: #7C3AED;
-  --primary-dark: #6D28D9;
-  --secondary: #06B6D4;
-  --accent: #F59E0B;
-}
+  /* Core Colors */
+  --background: #050510;
+  --foreground: #F0F4F8;
+  
+  --primary: #00F0FF;
+  --primary-glow: rgba(0, 240, 255, 0.5);
+  
+  --secondary: #7000FF;
+  --secondary-glow: rgba(112, 0, 255, 0.5);
+  
+  --accent: #00FF94;
+  --accent-glow: rgba(0, 255, 148, 0.5);
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0f0a1a;
-    --foreground: #f8fafc;
-  }
+  /* Glass Effects */
+  --glass-border: rgba(255, 255, 255, 0.1);
+  --glass-bg: rgba(255, 255, 255, 0.03);
+  --glass-highlight: rgba(255, 255, 255, 0.05);
 }
 
 body {
   color: var(--foreground);
   background: var(--background);
-  font-family: 'Inter', Helvetica, Arial, sans-serif;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
 }
 
-* {
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
 }
-
-*::-webkit-scrollbar {
-  display: none;
+::-webkit-scrollbar-track {
+  background: var(--background);
 }
-
-@layer base {
-  :root {
-    --radius: 0.75rem;
-  }
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 3px;
 }
-
-@layer components {
-  /* Global container styles */
-  .container {
-    @apply mx-auto max-w-md px-4;
-  }
-  
-  .container-wide {
-    @apply mx-auto max-w-4xl px-4;
-  }
-
-  /* Glassmorphism card */
-  .glass-card {
-    @apply bg-white/10 backdrop-blur-md rounded-2xl border border-white/20;
-  }
-
-  /* Global card styles */
-  .card {
-    @apply bg-white/10 backdrop-blur-sm rounded-2xl border border-white/20 shadow-xl;
-  }
-
-  /* Global button styles */
-  .btn {
-    @apply inline-flex items-center justify-center rounded-xl px-4 py-2 text-sm font-medium transition-all focus:outline-none focus:ring-2 focus:ring-offset-2 disabled:opacity-50 disabled:pointer-events-none;
-  }
-  
-  .btn-primary {
-    @apply bg-gradient-to-r from-purple-600 to-violet-600 text-white hover:from-purple-700 hover:to-violet-700 focus:ring-purple-500 shadow-lg hover:shadow-purple-500/25;
-  }
-  
-  .btn-secondary {
-    @apply bg-white/10 text-white hover:bg-white/20 focus:ring-white/50 backdrop-blur-sm;
-  }
-  
-  .btn-outline {
-    @apply border border-white/30 bg-transparent text-white hover:bg-white/10 focus:ring-white/50;
-  }
-
-  /* Global input styles */
-  .input {
-    @apply block w-full rounded-xl border border-gray-300 bg-white px-4 py-3 text-gray-900 placeholder-gray-500 focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/50;
-  }
-
-  /* Global loading spinner */
-  .spinner {
-    @apply animate-spin rounded-full border-2 border-white/30 border-t-purple-500;
-  }
-
-  /* Animated gradient background */
-  .gradient-bg {
-    background: linear-gradient(135deg, #0f0a1a 0%, #1e1033 25%, #2d1f4a 50%, #1e1033 75%, #0f0a1a 100%);
-    background-size: 400% 400%;
-    animation: gradient-shift 15s ease infinite;
-  }
-
-  /* Glow effect */
-  .glow {
-    box-shadow: 0 0 40px rgba(124, 58, 237, 0.3);
-  }
-
-  /* Pulse animation for rewards */
-  .pulse-glow {
-    animation: pulse-glow 2s ease-in-out infinite;
-  }
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.2);
 }
 
 @layer utilities {
-  /* Text gradient */
-  .text-gradient {
-    @apply bg-gradient-to-r from-purple-400 via-pink-400 to-cyan-400 bg-clip-text text-transparent;
+  /* Text Gradients */
+  .text-glow-primary {
+    text-shadow: 0 0 20px var(--primary-glow);
+  }
+  .text-gradient-primary {
+    @apply bg-clip-text text-transparent bg-gradient-to-r from-[var(--primary)] to-[var(--secondary)];
   }
 
-  /* Shimmer effect */
-  .shimmer {
-    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.1), transparent);
-    background-size: 200% 100%;
-    animation: shimmer 2s infinite;
+  /* Animations */
+  .animate-float {
+    animation: float 6s ease-in-out infinite;
+  }
+  .animate-pulse-slow {
+    animation: pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+  .animate-data-flow {
+    background-size: 200% 200%;
+    animation: gradient-flow 8s ease infinite;
   }
 }
 
-@keyframes gradient-shift {
-  0%, 100% { background-position: 0% 50%; }
+@keyframes float {
+  0% { transform: translateY(0px); }
+  50% { transform: translateY(-20px); }
+  100% { transform: translateY(0px); }
+}
+
+@keyframes gradient-flow {
+  0% { background-position: 0% 50%; }
   50% { background-position: 100% 50%; }
-}
-
-@keyframes pulse-glow {
-  0%, 100% { box-shadow: 0 0 20px rgba(124, 58, 237, 0.4); }
-  50% { box-shadow: 0 0 40px rgba(124, 58, 237, 0.8); }
-}
-
-@keyframes shimmer {
-  0% { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
+  100% { background-position: 0% 50%; }
 }

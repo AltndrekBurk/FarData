@@ -106,10 +106,14 @@ export default function SurveyAnalyticsPage() {
   
   const handleSubmitForPayment = async () => {
     try {
+      // If pool amount is 0, activate directly (no payment needed)
+      const poolAmount = parseFloat(survey?.poolAmount || '0');
+      const action = poolAmount === 0 ? 'activateFreeSurvey' : 'submitForPayment';
+      
       const response = await fetch(`/api/surveys/${surveyId}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'submitForPayment' }),
+        body: JSON.stringify({ action }),
       });
       
       const data = await response.json();
@@ -243,7 +247,7 @@ export default function SurveyAnalyticsPage() {
                 onClick={handleSubmitForPayment}
                 className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
               >
-                Ready to Fund
+                {parseFloat(survey.poolAmount) === 0 ? 'Activate Study' : 'Ready to Fund'}
               </button>
             )}
             {survey.status === SurveyStatus.ACTIVE && (
@@ -251,7 +255,7 @@ export default function SurveyAnalyticsPage() {
                 onClick={handleClose}
                 className="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700"
               >
-                Close Survey
+                Close Study
               </button>
             )}
           </div>
