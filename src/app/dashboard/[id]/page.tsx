@@ -144,6 +144,26 @@ export default function SurveyAnalyticsPage() {
     }
   };
   
+  // Test mode: Skip payment and activate directly
+  const handleTestActivate = async () => {
+    try {
+      const response = await fetch(`/api/surveys/${surveyId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'testActivate' }),
+      });
+      
+      const data = await response.json();
+      if (data.success) {
+        fetchData();
+      } else {
+        setError(data.error);
+      }
+    } catch (_err) {
+      setError('Failed to activate survey');
+    }
+  };
+  
   // Wallet not connected
   if (!isConnected) {
     return (
@@ -239,11 +259,30 @@ export default function SurveyAnalyticsPage() {
           
           <div className="flex gap-2">
             {survey.status === SurveyStatus.DRAFT && (
+              <>
+                <button
+                  onClick={handleSubmitForPayment}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                >
+                  Ready to Fund
+                </button>
+                {/* Test Mode: Skip funding and activate directly */}
+                <button
+                  onClick={handleTestActivate}
+                  className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700"
+                  title="For testing: Skip payment and activate survey"
+                >
+                  🧪 Test Activate
+                </button>
+              </>
+            )}
+            {survey.status === SurveyStatus.PENDING_PAYMENT && (
               <button
-                onClick={handleSubmitForPayment}
-                className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+                onClick={handleTestActivate}
+                className="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700"
+                title="For testing: Skip payment and activate survey"
               >
-                Ready to Fund
+                🧪 Skip Payment & Activate
               </button>
             )}
             {survey.status === SurveyStatus.ACTIVE && (

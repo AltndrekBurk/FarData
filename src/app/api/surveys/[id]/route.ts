@@ -16,6 +16,7 @@ import {
   getSurvey, 
   updateSurveyStatus,
   submitForPayment,
+  activateSurvey,
 } from '~/lib/db/surveys';
 import { requireFeature } from '~/lib/config';
 
@@ -71,10 +72,11 @@ export async function GET(
  * Valid transitions:
  *   - DRAFT -> PENDING_PAYMENT (via submitForPayment action)
  *   - PENDING_PAYMENT -> ACTIVE (via fund action)
+ *   - DRAFT/PENDING_PAYMENT -> ACTIVE (via testActivate for testing)
  *   - ACTIVE -> CLOSED (manual close)
  */
 const UpdateSurveySchema = z.object({
-  action: z.enum(['submitForPayment', 'close']),
+  action: z.enum(['submitForPayment', 'close', 'testActivate']),
 });
 
 export async function PATCH(
@@ -108,6 +110,27 @@ export async function PATCH(
         break;
       case 'close':
         survey = await updateSurveyStatus(id, SurveyStatus.CLOSED);
+        break;
+      case 'testActivate':
+        // Test mode: Activate without payment
+        // First check current status
+        const currentSurvey = await getSurvey(id);
+        if (!currentSurvey) {
+          return NextResponse.json(
+            { success: false, error: 'Survey not found' },
+            { status: 404 }
+          );
+        }
+        
+        // Allow activation from DRAFT or PENDING_PAYMENT
+        if (currentSurvey.status === SurveyStatus.DRAFT) {
+          // First move to PENDING_PAYMENT, then activate
+          await submitForPayment(id);
+        }
+        
+        // Now activate with a test tx hash
+        const testTxHash = `0x${'0'.repeat(62)}01`; // Placeholder test tx hash
+        survey = await activateSurvey(id, testTxHash);
         break;
     }
     
