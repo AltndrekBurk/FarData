@@ -22,11 +22,18 @@ import {
 import { getSurvey, incrementResponseCount } from './surveys';
 
 // =====================
-// In-Memory Storage
+// In-Memory Storage (Global for Serverless)
 // =====================
 
-// TODO: Replace with Vercel Postgres
-const responses: Map<string, SurveyResponse> = new Map();
+// Use globalThis to persist data across serverless invocations
+declare global {
+  // eslint-disable-next-line no-var
+  var __responses: Map<string, SurveyResponse> | undefined;
+}
+
+// Initialize or reuse existing storage
+const responses: Map<string, SurveyResponse> = globalThis.__responses || new Map();
+globalThis.__responses = responses;
 
 // =====================
 // Response Operations

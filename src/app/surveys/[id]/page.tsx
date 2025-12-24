@@ -313,19 +313,20 @@ export default function SurveyDetailPage() {
                   <span>🎯</span> Participation Requirements
                 </h3>
                 <ul className="text-sm text-amber-700 space-y-2">
-                  {survey.eligibility.minFollowers && (
+                  {/* Explicit checks to prevent rendering 0 values */}
+                  {survey.eligibility.minFollowers !== undefined && survey.eligibility.minFollowers > 0 && (
                     <li className="flex items-center gap-2">
                       <span className="w-5 h-5 rounded-full bg-amber-200 flex items-center justify-center text-xs">👥</span>
                       Minimum {survey.eligibility.minFollowers} followers
                     </li>
                   )}
-                  {survey.eligibility.minAccountAgeDays && (
+                  {survey.eligibility.minAccountAgeDays !== undefined && survey.eligibility.minAccountAgeDays > 0 && (
                     <li className="flex items-center gap-2">
                       <span className="w-5 h-5 rounded-full bg-amber-200 flex items-center justify-center text-xs">📅</span>
                       Account at least {survey.eligibility.minAccountAgeDays} days old
                     </li>
                   )}
-                  {survey.eligibility.minCastCount && (
+                  {survey.eligibility.minCastCount !== undefined && survey.eligibility.minCastCount > 0 && (
                     <li className="flex items-center gap-2">
                       <span className="w-5 h-5 rounded-full bg-amber-200 flex items-center justify-center text-xs">📝</span>
                       Minimum {survey.eligibility.minCastCount} casts
@@ -337,7 +338,7 @@ export default function SurveyDetailPage() {
                         <span className="w-5 h-5 rounded-full bg-purple-200 flex items-center justify-center text-xs">📢</span>
                         <span className="text-purple-700">Active in /{survey.eligibility.channelId} channel</span>
                       </li>
-                      {survey.eligibility.minChannelCasts && (
+                      {survey.eligibility.minChannelCasts !== undefined && survey.eligibility.minChannelCasts > 0 && (
                         <li className="flex items-center gap-2 ml-7">
                           <span className="text-purple-600">→ Min {survey.eligibility.minChannelCasts} casts in channel</span>
                         </li>

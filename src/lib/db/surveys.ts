@@ -15,11 +15,19 @@ import {
 } from './schema';
 
 // =====================
-// In-Memory Storage
+// In-Memory Storage (Global for Serverless)
 // =====================
 
-// TODO: Replace with Vercel Postgres
-const surveys: Map<string, Survey> = new Map();
+// Use globalThis to persist data across serverless invocations
+// This prevents data loss between API calls in development/serverless
+declare global {
+  // eslint-disable-next-line no-var
+  var __surveys: Map<string, Survey> | undefined;
+}
+
+// Initialize or reuse existing storage
+const surveys: Map<string, Survey> = globalThis.__surveys || new Map();
+globalThis.__surveys = surveys;
 
 // =====================
 // Survey Operations

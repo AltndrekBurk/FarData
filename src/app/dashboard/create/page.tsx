@@ -120,14 +120,20 @@ export default function CreateSurveyPage() {
         throw new Error('All options must have text');
       }
       
-      // Build eligibility criteria (only non-empty values)
+      // Build eligibility criteria (only non-empty, non-zero values)
       const eligibilityData: Record<string, unknown> = {};
-      if (eligibility.minFollowers) eligibilityData.minFollowers = parseInt(eligibility.minFollowers);
-      if (eligibility.minAccountAgeDays) eligibilityData.minAccountAgeDays = parseInt(eligibility.minAccountAgeDays);
-      if (eligibility.minCastCount) eligibilityData.minCastCount = parseInt(eligibility.minCastCount);
-      if (eligibility.channelId) {
+      // Parse and only include if > 0 (to avoid storing meaningless 0 values)
+      const minFollowers = parseInt(eligibility.minFollowers);
+      const minAccountAgeDays = parseInt(eligibility.minAccountAgeDays);
+      const minCastCount = parseInt(eligibility.minCastCount);
+      const minChannelCasts = parseInt(eligibility.minChannelCasts);
+      
+      if (minFollowers > 0) eligibilityData.minFollowers = minFollowers;
+      if (minAccountAgeDays > 0) eligibilityData.minAccountAgeDays = minAccountAgeDays;
+      if (minCastCount > 0) eligibilityData.minCastCount = minCastCount;
+      if (eligibility.channelId && eligibility.channelId.trim()) {
         eligibilityData.channelId = eligibility.channelId.trim().replace(/^\//, ''); // Remove leading /
-        if (eligibility.minChannelCasts) eligibilityData.minChannelCasts = parseInt(eligibility.minChannelCasts);
+        if (minChannelCasts > 0) eligibilityData.minChannelCasts = minChannelCasts;
         if (eligibility.mustBeChannelMember) eligibilityData.mustBeChannelMember = true;
       }
       
@@ -412,18 +418,18 @@ export default function CreateSurveyPage() {
                   </div>
                 </div>
                 
-                {/* Eligibility Summary */}
-                {(eligibility.minFollowers || eligibility.minAccountAgeDays || eligibility.minCastCount || eligibility.channelId) && (
+                {/* Eligibility Summary - only show if meaningful criteria set */}
+                {(parseInt(eligibility.minFollowers) > 0 || parseInt(eligibility.minAccountAgeDays) > 0 || parseInt(eligibility.minCastCount) > 0 || eligibility.channelId.trim()) && (
                   <div className="p-4 bg-amber-50 rounded-lg">
                     <p className="text-sm text-amber-700 font-medium mb-1">Eligibility Summary:</p>
                     <ul className="text-sm text-amber-600 space-y-1">
-                      {eligibility.minFollowers && <li>• Min {eligibility.minFollowers} followers</li>}
-                      {eligibility.minAccountAgeDays && <li>• Account at least {eligibility.minAccountAgeDays} days old</li>}
-                      {eligibility.minCastCount && <li>• Min {eligibility.minCastCount} total casts</li>}
-                      {eligibility.channelId && (
+                      {parseInt(eligibility.minFollowers) > 0 && <li>• Min {eligibility.minFollowers} followers</li>}
+                      {parseInt(eligibility.minAccountAgeDays) > 0 && <li>• Account at least {eligibility.minAccountAgeDays} days old</li>}
+                      {parseInt(eligibility.minCastCount) > 0 && <li>• Min {eligibility.minCastCount} total casts</li>}
+                      {eligibility.channelId.trim() && (
                         <>
                           <li>• Active in /{eligibility.channelId} channel</li>
-                          {eligibility.minChannelCasts && <li>  → Min {eligibility.minChannelCasts} casts in channel</li>}
+                          {parseInt(eligibility.minChannelCasts) > 0 && <li>  → Min {eligibility.minChannelCasts} casts in channel</li>}
                           {eligibility.mustBeChannelMember && <li>  → Must be channel member</li>}
                         </>
                       )}

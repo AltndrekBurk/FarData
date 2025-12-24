@@ -157,7 +157,7 @@ export default function SurveyAnalyticsPage() {
             Connect your wallet to access survey analytics. Only the survey owner can view results.
           </p>
           <button
-            onClick={() => connect({ connector: coinbaseWallet({ appName: 'OGevent Survey' }) })}
+            onClick={() => connect({ connector: coinbaseWallet({ appName: 'FarData' }) })}
             className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
           >
             Connect Wallet
@@ -294,19 +294,24 @@ export default function SurveyAnalyticsPage() {
                     <div className="p-4 bg-green-50 rounded-lg col-span-2">
                       <p className="text-sm text-green-600 font-medium mb-2">Eligibility Criteria Applied</p>
                       <ul className="text-sm text-green-700 space-y-1">
-                        {analytics.participantQuality.eligibilityCriteria.minFollowers && (
+                        {/* Use explicit checks to avoid rendering 0 values */}
+                        {analytics.participantQuality.eligibilityCriteria.minFollowers !== undefined && 
+                         analytics.participantQuality.eligibilityCriteria.minFollowers > 0 && (
                           <li>• Min {analytics.participantQuality.eligibilityCriteria.minFollowers} followers</li>
                         )}
-                        {analytics.participantQuality.eligibilityCriteria.minAccountAgeDays && (
+                        {analytics.participantQuality.eligibilityCriteria.minAccountAgeDays !== undefined && 
+                         analytics.participantQuality.eligibilityCriteria.minAccountAgeDays > 0 && (
                           <li>• Account min {analytics.participantQuality.eligibilityCriteria.minAccountAgeDays} days old</li>
                         )}
-                        {analytics.participantQuality.eligibilityCriteria.minCastCount && (
+                        {analytics.participantQuality.eligibilityCriteria.minCastCount !== undefined && 
+                         analytics.participantQuality.eligibilityCriteria.minCastCount > 0 && (
                           <li>• Min {analytics.participantQuality.eligibilityCriteria.minCastCount} casts</li>
                         )}
                         {analytics.participantQuality.eligibilityCriteria.channelId && (
                           <>
                             <li className="font-medium">• Channel: /{analytics.participantQuality.eligibilityCriteria.channelId}</li>
-                            {analytics.participantQuality.eligibilityCriteria.minChannelCasts && (
+                            {analytics.participantQuality.eligibilityCriteria.minChannelCasts !== undefined &&
+                             analytics.participantQuality.eligibilityCriteria.minChannelCasts > 0 && (
                               <li className="ml-4">→ Min {analytics.participantQuality.eligibilityCriteria.minChannelCasts} channel casts</li>
                             )}
                             {analytics.participantQuality.eligibilityCriteria.mustBeChannelMember && (
