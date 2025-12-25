@@ -317,10 +317,8 @@ export default function SurveyAnalyticsPage() {
                   </div>
                 )}
               </div>
-
-            </div>
-        </div>
-      )}
+            </GlassCard>
+          )}
 
       {/* Status info */}
       {survey.status === SurveyStatus.DRAFT && (
