@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 
 import '@coinbase/onchainkit/styles.css';
-import '@farcaster/auth-kit/styles.css';
 import '~/app/globals.css';
 import { Providers } from '~/app/providers';
 import { MiniAppReady } from '~/components/MiniAppReady';
