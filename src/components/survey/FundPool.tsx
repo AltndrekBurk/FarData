@@ -11,7 +11,16 @@ import {
   TransactionStatusAction,
 } from '@coinbase/onchainkit/transaction';
 import { parseEther } from 'viem';
-import { base } from 'wagmi/chains';
+import { baseSepolia } from 'wagmi/chains';
+
+/**
+ * Pool contract address on Base Sepolia testnet
+ * This is a placeholder - replace with actual escrow contract
+ * 
+ * For testing: Using a burn address to simulate funding
+ * In production: Deploy actual escrow contract
+ */
+const POOL_ADDRESS = '0x000000000000000000000000000000000000dEaD' as const;
 
 interface FundPoolProps {
   survey: Survey;
@@ -20,16 +29,18 @@ interface FundPoolProps {
 
 /**
  * Pool funding component using OnchainKit Transaction.
- * Company uses this to fund the survey pool.
+ * Company uses this to fund the survey pool on Base Sepolia testnet.
+ * 
+ * NOTE: Currently using Base Sepolia for testing
  */
 export function FundPool({ survey, onFunded }: FundPoolProps) {
   const [error, setError] = useState<string | null>(null);
 
-  // Simple ETH transfer for now
+  // Simple ETH transfer to pool address
   // TODO: Replace with actual escrow contract call
   const calls = [
     {
-      to: '0x0000000000000000000000000000000000000000' as const, // Placeholder
+      to: POOL_ADDRESS,
       value: parseEther(survey.poolAmount),
       data: '0x' as const,
     },
@@ -78,7 +89,7 @@ export function FundPool({ survey, onFunded }: FundPoolProps) {
       )}
 
       <Transaction
-        chainId={base.id}
+        chainId={baseSepolia.id}
         calls={calls}
         onSuccess={handleSuccess}
         onError={handleError}
@@ -96,6 +107,16 @@ export function FundPool({ survey, onFunded }: FundPoolProps) {
       <p className="mt-4 text-xs text-gray-500 text-center">
         Funds will be used to reward survey participants
       </p>
+      
+      {/* Testnet indicator */}
+      <div className="mt-3 px-3 py-1.5 bg-yellow-500/10 border border-yellow-500/20 rounded-lg text-center">
+        <p className="text-xs text-yellow-400 font-medium">
+          ⚠️ Base Sepolia Testnet
+        </p>
+        <p className="text-[10px] text-yellow-400/60">
+          Get test ETH from <a href="https://www.alchemy.com/faucets/base-sepolia" target="_blank" rel="noopener noreferrer" className="underline hover:text-yellow-300">faucet</a>
+        </p>
+      </div>
     </GlassCard>
   );
 }

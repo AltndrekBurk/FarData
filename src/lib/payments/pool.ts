@@ -3,6 +3,8 @@
  * 
  * Handles survey pool funding via OnchainKit transactions.
  * No identity data is processed.
+ * 
+ * Currently configured for Base Sepolia testnet.
  */
 
 import { parseEther } from 'viem';
@@ -10,10 +12,25 @@ import { getSurvey, activateSurvey } from '~/lib/db/surveys';
 import { requireFeature } from '~/lib/config';
 
 /**
- * Pool contract address on Base mainnet.
- * TODO: Deploy actual escrow contract
+ * Network configuration
+ * Currently: Base Sepolia testnet
+ * Production: Switch to Base mainnet
  */
-export const POOL_CONTRACT_ADDRESS = '0x0000000000000000000000000000000000000000' as const;
+export const NETWORK_CONFIG = {
+  name: 'Base Sepolia',
+  chainId: 84532, // Base Sepolia chain ID
+  isTestnet: true,
+  explorerUrl: 'https://sepolia.basescan.org',
+  faucetUrl: 'https://www.alchemy.com/faucets/base-sepolia',
+} as const;
+
+/**
+ * Pool contract address on Base Sepolia testnet.
+ * Using burn address for testing - replace with actual escrow contract
+ * 
+ * TODO: Deploy actual escrow contract on Base Sepolia
+ */
+export const POOL_CONTRACT_ADDRESS = '0x000000000000000000000000000000000000dEaD' as const;
 
 /**
  * Get pool funding parameters for a survey.

@@ -4,20 +4,26 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { WagmiProvider } from 'wagmi';
 import { OnchainKitProvider } from '@coinbase/onchainkit';
 import { AuthKitProvider } from '@farcaster/auth-kit';
-import { base } from 'wagmi/chains';
+import { baseSepolia } from 'wagmi/chains';
 import { http, createConfig } from 'wagmi';
 import { coinbaseWallet } from 'wagmi/connectors';
 
-// Wagmi config for Base chain
+/**
+ * Use Base Sepolia testnet for development/testing
+ * Switch to `base` for production
+ */
+const CHAIN = baseSepolia;
+
+// Wagmi config for Base Sepolia testnet
 const wagmiConfig = createConfig({
-  chains: [base],
+  chains: [CHAIN],
   connectors: [
     coinbaseWallet({
       appName: 'FarData',
     }),
   ],
   transports: {
-    [base.id]: http(),
+    [CHAIN.id]: http(),
   },
 });
 
@@ -35,13 +41,15 @@ const authKitConfig = {
  * Root providers for the Base Mini App
  * 
  * Provider hierarchy:
- * - WagmiProvider: Wallet connections (Base chain)
+ * - WagmiProvider: Wallet connections (Base Sepolia testnet)
  * - QueryClientProvider: React Query for data fetching
  * - AuthKitProvider: Sign In With Farcaster (SIWF)
  * - OnchainKitProvider: Base Mini App SDK
  * 
  * Per docs/llms-full.txt:
  * "SIWF / Quick Auth — Social identity with low friction"
+ * 
+ * NOTE: Currently using Base Sepolia testnet for testing
  */
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
@@ -50,7 +58,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         <AuthKitProvider config={authKitConfig}>
           <OnchainKitProvider
             apiKey={process.env.NEXT_PUBLIC_ONCHAINKIT_API_KEY}
-            chain={base}
+            chain={CHAIN}
           >
             {children}
           </OnchainKitProvider>

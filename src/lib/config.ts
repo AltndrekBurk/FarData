@@ -11,6 +11,16 @@
 
 export const FEATURES = {
   // =====================
+  // NETWORK CONFIG
+  // =====================
+  
+  /**
+   * Use testnet (Base Sepolia) instead of mainnet (Base)
+   * Set to false for production deployment
+   */
+  USE_TESTNET: true,
+  
+  // =====================
   // PHASE 1 - Active (MVP)
   // =====================
   
