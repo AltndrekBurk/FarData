@@ -32,10 +32,10 @@ export function DataBackground() {
                             className="absolute left-[-200px] w-48 h-16 bg-white/5 border border-white/10 rounded-xl p-3 flex gap-3 backdrop-blur-sm shadow-xl animate-float-horizontal"
                             style={{
                                 top: `${randomTop}%`,
-                                animationDuration: `${duration}s`,
+                                animationDuration: `${10 + Math.random() * 15}s`,
                                 animationDelay: `${delay}s`,
                                 transform: `scale(${scale})`,
-                                opacity: 0.1 + Math.random() * 0.2, // Subtle opacity
+                                opacity: 0.2 + Math.random() * 0.3, // Increased visibility
                             }}
                         >
                             {/* Avatar placeholder */}
