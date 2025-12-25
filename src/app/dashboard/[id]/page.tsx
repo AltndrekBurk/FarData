@@ -24,6 +24,9 @@ export default function SurveyAnalyticsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isOwner, setIsOwner] = useState(false);
+  const [shareDraft, setShareDraft] = useState<string | null>(null);
+  const [shareLoading, setShareLoading] = useState(false);
+  const [shareError, setShareError] = useState<string | null>(null);
 
   const fetchData = async () => {
     if (!address) {
@@ -50,7 +53,7 @@ export default function SurveyAnalyticsPage() {
 
       if (surveyOwner !== userAddress) {
         setIsOwner(false);
-        setError('Unauthorized: You do not own this survey');
+        setError('Unauthorized: You do not own this quest');
         setLoading(false);
         return;
       }
@@ -120,7 +123,7 @@ export default function SurveyAnalyticsPage() {
   };
 
   const handleClose = async () => {
-    if (!confirm('Are you sure you want to close this survey?')) return;
+    if (!confirm('Are you sure you want to close this quest?')) return;
 
     try {
       const response = await fetch(`/api/surveys/${surveyId}`, {
@@ -136,7 +139,7 @@ export default function SurveyAnalyticsPage() {
         setError(data.error);
       }
     } catch (_err) {
-      setError('Failed to close survey');
+      setError('Failed to close quest');
     }
   };
 
@@ -152,7 +155,7 @@ export default function SurveyAnalyticsPage() {
               Connect Wallet
             </h2>
             <p className="text-gray-400 mb-6">
-              Connect your wallet to access survey analytics. Only the survey owner can view results.
+              Connect your wallet to access quest analytics. Only the quest owner can view results.
             </p>
             <button
               onClick={() => connect({ connector: coinbaseWallet({ appName: 'FarData' }) })}
@@ -183,7 +186,7 @@ export default function SurveyAnalyticsPage() {
           <GlassCard variant="glow" className="text-center p-8 max-w-md w-full border-red-500/30">
             <AlertCircle className="w-12 h-12 text-red-400 mx-auto mb-4" />
             <h2 className="text-xl font-bold text-white mb-2">Unauthorized</h2>
-            <p className="text-gray-400 mb-6">You do not own this survey.</p>
+            <p className="text-gray-400 mb-6">You do not own this quest.</p>
             <Link href="/dashboard" className="px-6 py-2 bg-white/10 hover:bg-white/20 rounded-lg text-white transition-colors">
               Back to Dashboard
             </Link>
@@ -198,7 +201,7 @@ export default function SurveyAnalyticsPage() {
       <PageLayout>
         <div className="min-h-[60vh] flex items-center justify-center">
           <div className="text-center">
-            <p className="text-red-400 mb-4">{error || 'Survey not found'}</p>
+            <p className="text-red-400 mb-4">{error || 'Quest not found'}</p>
             <Link href="/dashboard" className="text-primary hover:text-white transition-colors">Back to Dashboard</Link>
           </div>
         </div>
@@ -231,7 +234,7 @@ export default function SurveyAnalyticsPage() {
               onClick={handleSubmitForPayment}
               className="px-6 py-2.5 bg-primary text-black font-bold rounded-xl hover:bg-primary/90 transition-all shadow-lg shadow-primary/20"
             >
-              {parseFloat(survey.poolAmount) === 0 ? 'Activate Survey' : 'Ready to Fund'}
+              {parseFloat(survey.poolAmount) === 0 ? 'Activate Quest' : 'Ready to Fund'}
             </button>
           )}
           {survey.status === SurveyStatus.ACTIVE && (
@@ -239,7 +242,7 @@ export default function SurveyAnalyticsPage() {
               onClick={handleClose}
               className="px-6 py-2.5 bg-red-500/10 text-red-400 border border-red-500/20 rounded-xl hover:bg-red-500/20 transition-all"
             >
-              Close Survey
+              Close Quest
             </button>
           )}
         </div>
@@ -264,6 +267,95 @@ export default function SurveyAnalyticsPage() {
       {analytics && (
         <div className="space-y-8">
           <SurveyStats survey={survey} analytics={analytics} />
+
+          {/* Result Preview + Share */}
+          {survey.status === SurveyStatus.CLOSED && analytics.responseCount > 0 && (
+            <GlassCard className="p-6">
+              <div className="flex items-start justify-between gap-4 mb-4">
+                <div>
+                  <h2 className="text-lg font-bold text-white">Result Preview</h2>
+                  <p className="text-sm text-gray-400">
+                    Aggregate-only. Organic • Rewarded • Eligibility checked • No identity stored.
+                  </p>
+                </div>
+
+                <button
+                  onClick={async () => {
+                    if (!address) return;
+                    setShareLoading(true);
+                    setShareError(null);
+                    try {
+                      const res = await fetch(`/api/surveys/${surveyId}/share`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ wallet: address }),
+                      });
+                      const data = await res.json();
+                      if (!data.success) {
+                        setShareError(data.error || 'Failed to generate share draft');
+                        return;
+                      }
+                      setShareDraft(data.data.draft);
+                      // Open composer immediately (user can edit inside Warpcast/Base App)
+                      window.open(data.data.warpcastComposeUrl, '_blank', 'noopener,noreferrer');
+                    } catch (_e) {
+                      setShareError('Failed to generate share draft');
+                    } finally {
+                      setShareLoading(false);
+                    }
+                  }}
+                  className="px-4 py-2 bg-primary text-black font-bold rounded-xl hover:bg-primary/90 transition-colors disabled:opacity-60"
+                  disabled={shareLoading}
+                >
+                  {shareLoading ? 'Preparing...' : 'Share Results'}
+                </button>
+              </div>
+
+              {shareError && (
+                <div className="mb-4 text-sm text-red-300 bg-red-500/10 border border-red-500/20 rounded-xl p-3">
+                  {shareError}
+                </div>
+              )}
+
+              {shareDraft && (
+                <div className="mb-4">
+                  <label className="block text-xs font-medium text-gray-400 mb-2">
+                    Auto-generated cast draft (editable)
+                  </label>
+                  <textarea
+                    value={shareDraft}
+                    onChange={(e) => setShareDraft(e.target.value)}
+                    className="w-full min-h-[180px] p-3 bg-black/30 border border-white/10 rounded-xl text-sm text-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/30"
+                  />
+                  <div className="flex gap-2 mt-3">
+                    <button
+                      onClick={async () => {
+                        try {
+                          await navigator.clipboard.writeText(shareDraft);
+                        } catch {
+                          // ignore
+                        }
+                      }}
+                      className="px-4 py-2 bg-white/10 hover:bg-white/20 rounded-xl text-white text-sm transition-colors"
+                    >
+                      Copy
+                    </button>
+                    <button
+                      onClick={() => {
+                        const url = `https://warpcast.com/~/compose?text=${encodeURIComponent(shareDraft)}`;
+                        window.open(url, '_blank', 'noopener,noreferrer');
+                      }}
+                      className="px-4 py-2 bg-white/10 hover:bg-white/20 rounded-xl text-white text-sm transition-colors"
+                    >
+                      Open Composer
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <QuestionStats survey={survey} questionStats={analytics.questionStats} />
+            </GlassCard>
+          )}
 
           {/* Participant Quality */}
           {analytics.participantQuality && (
@@ -327,16 +419,16 @@ export default function SurveyAnalyticsPage() {
         <GlassCard className="mt-8 p-6 bg-yellow-500/5 border-yellow-500/20">
           <h3 className="font-medium text-yellow-500 mb-2">Draft Mode</h3>
           <p className="text-yellow-200/70 text-sm">
-            This survey is not yet active. Click &quot;Ready to Fund&quot; when you&apos;re ready to fund the pool.
+            This quest is not yet active. Click &quot;Ready to Fund&quot; when you&apos;re ready to fund the pool.
           </p>
         </GlassCard>
       )}
 
       {survey.status === SurveyStatus.CLOSED && (
         <GlassCard className="mt-8 p-6 bg-white/5 border-white/10">
-          <h3 className="font-medium text-gray-300 mb-2">Survey Closed</h3>
+          <h3 className="font-medium text-gray-300 mb-2">Quest Closed</h3>
           <p className="text-gray-500 text-sm">
-            This survey is no longer accepting responses.
+            This quest is no longer accepting responses.
             {survey.closedAt && ` Closed on ${new Date(survey.closedAt).toLocaleDateString()}`}
           </p>
         </GlassCard>

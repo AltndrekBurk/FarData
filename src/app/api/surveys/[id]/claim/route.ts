@@ -78,7 +78,7 @@ export async function POST(
       walletAddress = null;
       fid = null;
       return NextResponse.json(
-        { success: false, error: 'Survey not found' },
+        { success: false, error: 'Quest not found' },
         { status: 404 }
       );
     }
@@ -87,7 +87,7 @@ export async function POST(
       walletAddress = null;
       fid = null;
       return NextResponse.json(
-        { success: false, error: 'Survey is not active' },
+        { success: false, error: 'Quest is not active' },
         { status: 400 }
       );
     }
@@ -116,7 +116,7 @@ export async function POST(
           return NextResponse.json(
             { 
               success: false, 
-              error: eligibilityResult.reason || 'Not eligible for this survey' 
+              error: eligibilityResult.reason || 'Not eligible for this quest' 
             },
             { status: 403 }
           );
@@ -129,7 +129,7 @@ export async function POST(
         fid = null;
         walletAddress = null;
         return NextResponse.json(
-          { success: false, error: 'Must complete survey before claiming' },
+          { success: false, error: 'Must complete quest before claiming' },
           { status: 400 }
         );
       }

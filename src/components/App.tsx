@@ -59,7 +59,9 @@ export default function App() {
   const hasAccess = isConnected || (isInMiniApp && !!fid && hasAccepted === true);
 
   // Loading state
-  if (!isReady && !isConnected) {
+  // Only block on MiniKit readiness inside the Mini App host.
+  // On web, `isFrameReady` may stay false forever (there is no host to acknowledge readiness).
+  if (isInMiniApp && !isReady && !isConnected) {
     return (
       <div className="min-h-screen bg-[#050510] flex items-center justify-center">
         <div className="flex flex-col items-center gap-4">

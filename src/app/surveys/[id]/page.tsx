@@ -229,7 +229,7 @@ export default function SurveyDetailPage() {
           <GlassCard className="text-center p-8 border-red-500/30">
             <p className="text-red-400 mb-4">{error}</p>
             <button
-              onClick={() => router.push('/surveys')}
+              onClick={() => router.push('/quests')}
               className="px-6 py-2 bg-white/10 hover:bg-white/20 rounded-xl transition-colors text-white"
             >
               Back to Quests
@@ -268,7 +268,7 @@ export default function SurveyDetailPage() {
               </div>
 
               <button
-                onClick={() => router.push('/surveys')}
+                onClick={() => router.push('/quests')}
                 className="w-full py-3 bg-white/10 hover:bg-white/20 text-white rounded-xl font-medium transition-colors border border-white/10"
               >
                 Explore More Quests
@@ -350,7 +350,7 @@ export default function SurveyDetailPage() {
             )}
 
             <button
-              onClick={() => router.push('/surveys')}
+              onClick={() => router.push('/quests')}
               className="w-full py-3 mt-4 bg-white/5 hover:bg-white/10 text-gray-400 rounded-xl font-medium transition-colors border border-white/5 text-sm"
             >
               Claim Later
@@ -371,7 +371,7 @@ export default function SurveyDetailPage() {
             <h1 className="text-xl font-bold text-white mb-2">Quest Not Available</h1>
             <p className="text-gray-400 mb-6">This quest is currently {survey.status.toLowerCase()}.</p>
             <button
-              onClick={() => router.push('/surveys')}
+              onClick={() => router.push('/quests')}
               className="px-6 py-2 bg-primary text-black font-bold rounded-xl hover:bg-primary/90 transition-colors"
             >
               Explore Active Quests
@@ -387,7 +387,7 @@ export default function SurveyDetailPage() {
   return (
     <PageLayout maxWidth="2xl">
       <button
-        onClick={() => router.push('/surveys')}
+        onClick={() => router.push('/quests')}
         className="text-gray-400 hover:text-white mb-6 inline-flex items-center gap-2 hover:bg-white/5 py-1 px-3 rounded-lg transition-colors"
       >
         <ArrowLeft className="w-4 h-4" /> Back to Quests

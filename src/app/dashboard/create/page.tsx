@@ -160,7 +160,7 @@ export default function CreateSurveyPage() {
         throw new Error(data.error);
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create survey');
+      setError(err instanceof Error ? err.message : 'Failed to create quest');
     } finally {
       setIsSubmitting(false);
     }
@@ -183,7 +183,7 @@ export default function CreateSurveyPage() {
         </div>
         <div>
           <h1 className="text-3xl font-bold text-white">
-            Draft New Survey
+            Draft New Quest
           </h1>
           <p className="text-gray-400 text-sm">Deploy a new precision data mission on Farcaster</p>
         </div>
@@ -200,7 +200,7 @@ export default function CreateSurveyPage() {
             <p className="text-xs text-gray-400">
               {isConnected
                 ? `Connected: ${address?.slice(0, 6)}...${address?.slice(-4)}`
-                : 'Required to fund survey rewards'}
+                : 'Required to fund quest rewards'}
             </p>
           </div>
         </div>
@@ -242,7 +242,7 @@ export default function CreateSurveyPage() {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               className="w-full px-4 py-3 bg-black/20 border border-white/10 rounded-xl focus:ring-2 focus:ring-primary/50 focus:border-primary/50 text-white placeholder-gray-600 transition-all outline-none"
-              placeholder="Give your survey a catchy title"
+              placeholder="Give your quest a catchy title"
               required
             />
           </div>
@@ -580,7 +580,7 @@ export default function CreateSurveyPage() {
               : 'bg-gradient-to-r from-primary to-secondary text-white hover:shadow-primary/25 hover:scale-[1.01]'
               }`}
           >
-            {isSubmitting ? 'Deploying...' : 'Deploy Survey'}
+            {isSubmitting ? 'Deploying...' : 'Deploy Quest'}
           </button>
         </div>
       </form>

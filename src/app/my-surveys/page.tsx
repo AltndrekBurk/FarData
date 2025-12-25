@@ -34,7 +34,7 @@ export default function MySurveysPage() {
 
           <p className="text-gray-300 mb-8 leading-relaxed max-w-xl mx-auto">
             FarData is built with <span className="font-semibold text-primary">complete privacy</span> in mind.
-            Your survey responses are stored <span className="font-semibold text-white">anonymously</span> —
+            Your quest responses are stored <span className="font-semibold text-white">anonymously</span> —
             we never link your wallet address or Farcaster identity to your answers.
           </p>
 
@@ -54,7 +54,7 @@ export default function MySurveysPage() {
               </li>
               <li className="flex items-start gap-3">
                 <div className="mt-1 w-4 h-4 rounded-full border border-accent/50 flex items-center justify-center text-accent text-[10px]">✓</div>
-                <span>No one — including companies — can see which surveys you completed</span>
+                <span>No one — including companies — can see which quests you completed</span>
               </li>
             </ul>
           </div>
@@ -64,7 +64,7 @@ export default function MySurveysPage() {
               <Zap className="w-4 h-4 text-accent" /> Track Your Earnings
             </h3>
             <p className="text-sm text-gray-400 mb-4">
-              After completing a survey, you&apos;ll receive a transaction hash.
+              After completing a quest, you&apos;ll receive a transaction hash.
               Use it to track your payment on Base:
             </p>
             <a
@@ -79,10 +79,10 @@ export default function MySurveysPage() {
           </GlassCard>
 
           <Link
-            href="/surveys"
+            href="/quests"
             className="inline-flex items-center justify-center gap-2 px-8 py-4 bg-gradient-to-r from-secondary to-primary text-white rounded-xl font-bold shadow-lg shadow-purple-900/20 hover:shadow-purple-900/40 hover:scale-[1.02] transition-all"
           >
-            Browse Surveys
+            Browse Quests
             <ArrowRight className="w-5 h-5" />
           </Link>
         </GlassCard>

@@ -94,7 +94,7 @@ export async function POST(
     if (!survey) {
       fid = null; // DELETE before return
       return NextResponse.json(
-        { success: false, error: 'Survey not found' },
+        { success: false, error: 'Quest not found' },
         { status: 404 }
       );
     }
@@ -106,7 +106,7 @@ export async function POST(
           success: true, 
           data: { 
             eligible: false, 
-            reason: 'Survey is not accepting responses' 
+            reason: 'Quest is not accepting responses' 
           } 
         },
         { status: 200 }
@@ -127,7 +127,7 @@ export async function POST(
           success: true,
           data: {
             eligible: false,
-            reason: 'You have already participated in this survey',
+            reason: 'You have already participated in this quest',
             alreadyParticipated: true,
           }
         });
@@ -154,7 +154,7 @@ export async function POST(
         success: true,
         data: {
           eligible: false,
-          reason: 'You have already participated in this survey',
+          reason: 'You have already participated in this quest',
           alreadyParticipated: true,
           criteria: sanitizeCriteria(criteria),
         }
