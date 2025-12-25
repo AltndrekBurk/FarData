@@ -28,9 +28,20 @@ const ShareRequestSchema = z.object({
 });
 
 interface ShareDraftResponse {
-  draft: string;
-  // Convenience URL for Warpcast composer (web fallback)
-  warpcastComposeUrl: string;
+  // Locked lines (cannot be edited inside the app)
+  locked: {
+    header: string;
+    stats: string;
+    eligibility: string;
+    privacy: string;
+    poweredBy: string;
+  };
+  // Shown above the result
+  question: string | null;
+  // Editable part (user can adjust this line only)
+  defaultResultLine: string;
+  // Full composed text (locked + default result)
+  composed: string;
 }
 
 function buildEligibilityLine(criteria: unknown): string {
@@ -58,7 +69,10 @@ function buildEligibilityLine(criteria: unknown): string {
   return `Eligibility: ${parts.join(' & ')}`;
 }
 
-function pickKeyResult(analytics: Awaited<ReturnType<typeof getSurveyAnalytics>>, survey: Awaited<ReturnType<typeof getSurvey>>) {
+function pickResultLine(
+  analytics: Awaited<ReturnType<typeof getSurveyAnalytics>>,
+  survey: Awaited<ReturnType<typeof getSurvey>>
+) {
   if (!analytics || !survey || analytics.questionStats.length === 0) return null;
   const stat = analytics.questionStats[0];
   const q = survey.questions.find(qq => qq.id === stat.questionId);
@@ -74,7 +88,7 @@ function pickKeyResult(analytics: Awaited<ReturnType<typeof getSurveyAnalytics>>
   if (!optionText) return null;
 
   const pct = Math.round((topCount / total) * 100);
-  return `Key result: ➡️ ${pct}% chose “${optionText}”`;
+  return `➡️ ${pct}% prefer “${optionText}”`;
 }
 
 export async function POST(
@@ -110,32 +124,49 @@ export async function POST(
     const participants = analytics.responseCount;
     const poolAmount = parseFloat(survey.poolAmount || '0');
     const rewardPerResponse = poolAmount > 0 ? poolAmount / survey.targetResponses : 0;
-    const distributed = Math.min(poolAmount, rewardPerResponse * participants);
+    // We cannot know "claimed" count without enumerating participants (not possible onchain).
+    // So we message this as "rewards" rather than overstating actual distribution.
+    const rewardsValue = Math.min(poolAmount, rewardPerResponse * participants);
 
     const eligibilityLine = buildEligibilityLine(analytics.participantQuality?.eligibilityCriteria ?? survey.eligibility);
-    const keyResult = pickKeyResult(analytics, survey);
+    const stat0 = analytics.questionStats[0];
+    const q0 = stat0 ? survey.questions.find(qq => qq.id === stat0.questionId) : null;
+    const questionText = q0?.text ?? null;
+    const resultLine = pickResultLine(analytics, survey);
 
-    const lines = [
-      'We ran an organic, rewarded research quest on Farcaster.',
-      '',
-      `Participants: ${participants}`,
-      `Rewards distributed: ${distributed.toFixed(4)} ${survey.poolToken}`,
-      eligibilityLine,
-      'No identity stored.',
-      '',
-      keyResult ?? 'Key result: ➡️ (add one headline from your result preview)',
-      '',
-      'Collected via Fardata.',
-    ];
+    const locked = {
+      header: 'Quest completed ✅',
+      stats: `${participants} contributors\n${rewardsValue.toFixed(4)} ${survey.poolToken} rewards`,
+      eligibility: `${eligibilityLine}.`,
+      privacy: 'No identity stored.',
+      poweredBy: 'Powered by Fardata.',
+    };
 
-    const draft = lines.join('\n');
-    const warpcastComposeUrl = `https://warpcast.com/~/compose?text=${encodeURIComponent(draft)}`;
+    const defaultResultLine = resultLine ? `Result:\n${resultLine}` : 'Result:\n➡️ (add one headline from your result preview)';
+
+    const composedLines = [
+      locked.header,
+      '',
+      locked.stats,
+      '',
+      questionText ? `Question:\n${questionText}` : null,
+      questionText ? '' : null,
+      defaultResultLine,
+      '',
+      locked.eligibility,
+      locked.privacy,
+      locked.poweredBy,
+    ].filter(Boolean) as string[];
+
+    const composed = composedLines.join('\n');
 
     return NextResponse.json({
       success: true,
       data: {
-        draft,
-        warpcastComposeUrl,
+        locked,
+        question: questionText,
+        defaultResultLine,
+        composed,
       },
     });
   } catch (error) {

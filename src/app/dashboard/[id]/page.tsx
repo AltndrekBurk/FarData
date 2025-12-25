@@ -24,9 +24,35 @@ export default function SurveyAnalyticsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isOwner, setIsOwner] = useState(false);
-  const [shareDraft, setShareDraft] = useState<string | null>(null);
+  const [shareLocked, setShareLocked] = useState<{
+    header: string;
+    stats: string;
+    eligibility: string;
+    privacy: string;
+    poweredBy: string;
+  } | null>(null);
+  const [shareResultLine, setShareResultLine] = useState<string>('');
+  const [shareQuestion, setShareQuestion] = useState<string | null>(null);
   const [shareLoading, setShareLoading] = useState(false);
   const [shareError, setShareError] = useState<string | null>(null);
+
+  const composeShareText = () => {
+    if (!shareLocked) return '';
+    const lines = [
+      shareLocked.header,
+      '',
+      shareLocked.stats,
+      '',
+      shareQuestion ? `Question:\n${shareQuestion}` : null,
+      shareQuestion ? '' : null,
+      shareResultLine?.trim() ? shareResultLine.trim() : 'Result:\n➡️ (add one headline from your result preview)',
+      '',
+      shareLocked.eligibility,
+      shareLocked.privacy,
+      shareLocked.poweredBy,
+    ].filter(Boolean) as string[];
+    return lines.join('\n');
+  };
 
   const fetchData = async () => {
     if (!address) {
@@ -295,9 +321,14 @@ export default function SurveyAnalyticsPage() {
                         setShareError(data.error || 'Failed to generate share draft');
                         return;
                       }
-                      setShareDraft(data.data.draft);
-                      // Open composer immediately (user can edit inside Warpcast/Base App)
-                      window.open(data.data.warpcastComposeUrl, '_blank', 'noopener,noreferrer');
+                      setShareLocked(data.data.locked);
+                      setShareQuestion(data.data.question || null);
+                      setShareResultLine(data.data.defaultResultLine || '');
+
+                      // Open composer immediately with locked+default text
+                      const composed = data.data.composed || '';
+                      const url = `https://warpcast.com/~/compose?text=${encodeURIComponent(composed)}`;
+                      window.open(url, '_blank', 'noopener,noreferrer');
                     } catch (_e) {
                       setShareError('Failed to generate share draft');
                     } finally {
@@ -317,21 +348,32 @@ export default function SurveyAnalyticsPage() {
                 </div>
               )}
 
-              {shareDraft && (
+              {shareLocked && (
                 <div className="mb-4">
                   <label className="block text-xs font-medium text-gray-400 mb-2">
-                    Auto-generated cast draft (editable)
+                    Auto-generated cast draft (locked stats + editable result)
                   </label>
-                  <textarea
-                    value={shareDraft}
-                    onChange={(e) => setShareDraft(e.target.value)}
-                    className="w-full min-h-[180px] p-3 bg-black/30 border border-white/10 rounded-xl text-sm text-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/30"
-                  />
+
+                  <div className="w-full p-3 bg-black/30 border border-white/10 rounded-xl text-sm text-gray-200 whitespace-pre-wrap">
+                    {composeShareText()}
+                  </div>
+
+                  <div className="mt-3">
+                    <label className="block text-xs font-medium text-gray-400 mb-2">
+                      Edit Result (only)
+                    </label>
+                    <textarea
+                      value={shareResultLine}
+                      onChange={(e) => setShareResultLine(e.target.value)}
+                      className="w-full min-h-[110px] p-3 bg-black/20 border border-white/10 rounded-xl text-sm text-gray-200 focus:outline-none focus:ring-2 focus:ring-primary/30"
+                      placeholder="Result:\n➡️ 68% prefer Option A"
+                    />
+                  </div>
                   <div className="flex gap-2 mt-3">
                     <button
                       onClick={async () => {
                         try {
-                          await navigator.clipboard.writeText(shareDraft);
+                          await navigator.clipboard.writeText(composeShareText());
                         } catch {
                           // ignore
                         }
@@ -342,7 +384,7 @@ export default function SurveyAnalyticsPage() {
                     </button>
                     <button
                       onClick={() => {
-                        const url = `https://warpcast.com/~/compose?text=${encodeURIComponent(shareDraft)}`;
+                        const url = `https://warpcast.com/~/compose?text=${encodeURIComponent(composeShareText())}`;
                         window.open(url, '_blank', 'noopener,noreferrer');
                       }}
                       className="px-4 py-2 bg-white/10 hover:bg-white/20 rounded-xl text-white text-sm transition-colors"
