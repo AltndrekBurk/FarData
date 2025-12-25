@@ -101,7 +101,7 @@ export function Dashboard({ pfpUrl, displayName, fid, address, isInMiniApp, isCo
                             <div className="absolute inset-0 bg-gradient-to-r from-secondary to-primary opacity-80" />
                         )}
                         <span className="relative z-10 flex items-center justify-center gap-2">
-                            <Microscope className="w-4 h-4" /> Survey Architect
+                            <Microscope className="w-4 h-4" /> Quest Builder
                         </span>
                     </button>
                 </div>
@@ -110,7 +110,7 @@ export function Dashboard({ pfpUrl, displayName, fid, address, isInMiniApp, isCo
                 <div className="grid gap-4 animate-in slide-in-from-bottom-5 fade-in duration-500">
                     {activeTab === 'participant' ? (
                         <>
-                            <Link href="/surveys" className="block">
+                            <Link href="/quests" className="block">
                                 <GlassCard hoverEffect className="p-5 group">
                                     <div className="flex items-center gap-4">
                                         <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary to-blue-600 flex items-center justify-center text-white shadow-lg group-hover:scale-110 transition-transform">

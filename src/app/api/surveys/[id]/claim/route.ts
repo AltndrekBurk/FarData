@@ -91,6 +91,17 @@ export async function POST(
         { status: 400 }
       );
     }
+
+    // Always require FID for claim signature issuance in Phase 1.
+    // Without this, a caller could request a signature without proving they submitted.
+    if (!fid) {
+      walletAddress = null;
+      fid = null;
+      return NextResponse.json(
+        { success: false, error: 'FID is required to claim (Mini App context)' },
+        { status: 400 }
+      );
+    }
     
     // Check if already claimed on contract
     const alreadyClaimed = await hasParticipantClaimed(id, walletAddress);
@@ -103,8 +114,8 @@ export async function POST(
       );
     }
     
-    // Check eligibility via Neynar (if FID provided)
-    if (isFeatureEnabled('NEYNAR_ELIGIBILITY') && fid) {
+    // Check eligibility via Neynar
+    if (isFeatureEnabled('NEYNAR_ELIGIBILITY')) {
       const eligibility = await getSurveyEligibility(id);
       
       if (eligibility) {
@@ -138,14 +149,14 @@ export async function POST(
     // Generate nonce and signature
     const nonce = generateNonce();
     const signature = await createClaimSignature(id, walletAddress, nonce);
-    
+
     // Calculate reward amount
     const rewardAmount = (parseFloat(survey.poolAmount) / survey.targetResponses).toFixed(6);
-    
+
     // DELETE identity data
     fid = null;
     walletAddress = null;
-    
+
     return NextResponse.json({
       success: true,
       data: {

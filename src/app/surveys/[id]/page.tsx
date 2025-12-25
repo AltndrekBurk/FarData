@@ -118,6 +118,20 @@ export default function SurveyDetailPage() {
     checkEligibility();
   }, [survey, miniAppFid, surveyId]);
 
+  // Local duplicate guard (client-side only).
+  // Phase 1 forbids persistent identity storage on the server; this prevents accidental resubmits per wallet on this device.
+  useEffect(() => {
+    if (!surveyId || !address) return;
+    try {
+      const key = `fardata_participated_${surveyId}_${address.toLowerCase()}`;
+      if (localStorage.getItem(key) === 'true') {
+        setEligibilityResult(prev => prev ?? { eligible: false, reason: 'You have already participated in this quest', alreadyParticipated: true });
+      }
+    } catch {
+      // ignore
+    }
+  }, [surveyId, address]);
+
   const handleFormSubmit = useCallback((answers: Answer[]) => {
     setPendingAnswers(answers);
     setError(null);
@@ -157,8 +171,33 @@ export default function SurveyDetailPage() {
         setSubmitted(true);
         setPendingAnswers(null);
 
-        // Get claim signature immediately after submit
-        await fetchClaimSignature(payoutAddress);
+        // Claim signature is returned by submit endpoint (supports "Claim Later")
+        if (data.data?.claim) {
+          setClaimData(data.data.claim);
+
+          // Persist locally so "My Earnings" can claim later (no server storage of identity)
+          try {
+            const key = 'fardata_pending_claims_v1';
+            const wallet = (payoutAddress || '').toLowerCase();
+            const existingRaw = localStorage.getItem(key);
+            const existing = existingRaw ? JSON.parse(existingRaw) : [];
+            const entry = {
+              surveyId,
+              wallet,
+              nonce: data.data.claim.nonce,
+              signature: data.data.claim.signature,
+              rewardAmount: data.data.claim.rewardAmount,
+              createdAt: Date.now(),
+            };
+            const next = Array.isArray(existing)
+              ? [entry, ...existing.filter((e: any) => !(e?.surveyId === surveyId && e?.wallet === wallet))]
+              : [entry];
+            localStorage.setItem(key, JSON.stringify(next));
+            localStorage.setItem(`fardata_participated_${surveyId}_${wallet}`, 'true');
+          } catch {
+            // ignore
+          }
+        }
       } else {
         setError(data.error || 'Failed to submit response');
         setAuthStep('none');
@@ -171,39 +210,28 @@ export default function SurveyDetailPage() {
     }
   };
 
-  // Fetch claim signature from backend
-  const fetchClaimSignature = async (walletAddress: string) => {
-    setClaimLoading(true);
-    setClaimError(null);
-    try {
-      const response = await fetch(`/api/surveys/${surveyId}/claim`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          walletAddress,
-          fid: miniAppFid || null,
-        }),
-      });
-
-      const data = await response.json();
-
-      if (data.success) {
-        setClaimData(data.data);
-      } else {
-        setClaimError(data.error || 'Failed to get claim signature');
-      }
-    } catch {
-      setClaimError('Failed to get claim signature');
-    } finally {
-      setClaimLoading(false);
-    }
-  };
+  // Note: claim signature is produced at submit-time. We intentionally avoid regenerating it later
+  // because we do not persist identity on the server in Phase 1.
 
   // Handle successful claim transaction
   const handleClaimSuccess = (response: { transactionReceipts: Array<{ transactionHash: string }> }) => {
     const txHash = response.transactionReceipts[0]?.transactionHash;
     if (txHash) {
       setClaimed(true);
+
+      // Remove from local pending claims on success
+      try {
+        const key = 'fardata_pending_claims_v1';
+        const wallet = (address || '').toLowerCase();
+        const existingRaw = localStorage.getItem(key);
+        const existing = existingRaw ? JSON.parse(existingRaw) : [];
+        const next = Array.isArray(existing)
+          ? existing.filter((e: any) => !(e?.surveyId === surveyId && e?.wallet === wallet))
+          : [];
+        localStorage.setItem(key, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
     }
   };
 
@@ -314,10 +342,10 @@ export default function SurveyDetailPage() {
                   {claimError}
                 </div>
                 <button
-                  onClick={() => address && fetchClaimSignature(address)}
+                  onClick={() => window.location.reload()}
                   className="w-full py-3 bg-white/10 hover:bg-white/20 text-white rounded-xl font-medium transition-colors border border-white/10"
                 >
-                  Retry
+                  Refresh
                 </button>
               </div>
             ) : claimData ? (
