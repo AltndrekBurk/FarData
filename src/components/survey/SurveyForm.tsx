@@ -1,8 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Survey, Answer } from '~/lib/db/schema';
 import { GlassCard } from '~/components/ui/GlassCard';
+import { motion, AnimatePresence } from 'framer-motion';
+import confetti from 'canvas-confetti';
+import { ChevronRight, ChevronLeft, CheckCircle2, Sparkles } from 'lucide-react';
 
 interface SurveyFormProps {
   survey: Survey;
@@ -12,127 +15,278 @@ interface SurveyFormProps {
 
 /**
  * Survey question form.
- * Renders all questions and collects answers.
+ * Refactored to a step-by-step "Quest" flow with gamified elements.
  */
 export function SurveyForm({ survey, onSubmit, isSubmitting }: SurveyFormProps) {
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [direction, setDirection] = useState(0); // -1 for left, 1 for right
+  const [showCompletion, setShowCompletion] = useState(false);
+
+  const currentQuestion = survey.questions[currentIndex];
+
+  const isLastQuestion = currentIndex === survey.questions.length - 1;
+  const isAnswered = answers[currentQuestion?.id] !== undefined;
+
+  // Calculate progress
+  const progress = ((Object.keys(answers).length) / survey.questions.length) * 100;
 
   const handleOptionSelect = (questionId: string, optionId: string) => {
     setAnswers(prev => ({
       ...prev,
       [questionId]: optionId,
     }));
+
+    // Auto-advance after a short delay for better flow, if not the last question
+    if (currentIndex < survey.questions.length - 1) {
+      setTimeout(() => {
+        handleNext();
+      }, 400);
+    }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleNext = () => {
+    if (currentIndex < survey.questions.length - 1) {
+      setDirection(1);
+      setCurrentIndex(prev => prev + 1);
+    } else {
+      // Show completion preview before submitting
+      setShowCompletion(true);
+      triggerConfetti();
+    }
+  };
 
-    // Convert to Answer array
+  const handlePrevious = () => {
+    if (currentIndex > 0) {
+      setDirection(-1);
+      setCurrentIndex(prev => prev - 1);
+    }
+  };
+
+  const triggerConfetti = () => {
+    const duration = 3 * 1000;
+    const animationEnd = Date.now() + duration;
+    const defaults = { startVelocity: 30, spread: 360, ticks: 60, zIndex: 0 };
+
+    const randomInRange = (min: number, max: number) => Math.random() * (max - min) + min;
+
+    const interval: any = setInterval(function () {
+      const timeLeft = animationEnd - Date.now();
+
+      if (timeLeft <= 0) {
+        return clearInterval(interval);
+      }
+
+      const particleCount = 50 * (timeLeft / duration);
+      confetti({
+        ...defaults,
+        particleCount,
+        origin: { x: randomInRange(0.1, 0.3), y: Math.random() - 0.2 }
+      });
+      confetti({
+        ...defaults,
+        particleCount,
+        origin: { x: randomInRange(0.7, 0.9), y: Math.random() - 0.2 }
+      });
+    }, 250);
+  };
+
+  const handleSubmit = () => {
     const answerArray: Answer[] = Object.entries(answers).map(
       ([questionId, selectedOptionId]) => ({
         questionId,
         selectedOptionId,
       })
     );
-
     onSubmit(answerArray);
   };
 
-  const allQuestionsAnswered = survey.questions.every(
-    q => answers[q.id] !== undefined
-  );
+  // Variants for slide animation
+  const variants = {
+    enter: (direction: number) => ({
+      x: direction > 0 ? 50 : -50,
+      opacity: 0,
+      scale: 0.95,
+      filter: 'blur(10px)'
+    }),
+    center: {
+      zIndex: 1,
+      x: 0,
+      opacity: 1,
+      scale: 1,
+      filter: 'blur(0px)'
+    },
+    exit: (direction: number) => ({
+      zIndex: 0,
+      x: direction < 0 ? 50 : -50,
+      opacity: 0,
+      scale: 0.95,
+      filter: 'blur(10px)'
+    })
+  };
+
+  if (showCompletion) {
+    return (
+      <div className="flex flex-col items-center justify-center py-12 text-center space-y-8 animate-in fade-in duration-700">
+        <GlassCard className="p-12 max-w-md w-full border-primary/20 bg-primary/5 relative overflow-hidden group">
+          <div className="absolute inset-0 bg-gradient-to-tr from-primary/10 via-purple-500/5 to-transparent opacity-50" />
+
+          <div className="relative z-10 flex flex-col items-center">
+            <div className="w-24 h-24 rounded-full bg-gradient-to-tr from-primary to-secondary p-[2px] mb-6 shadow-[0_0_30px_rgba(0,240,255,0.3)] animate-pulse">
+              <div className="w-full h-full rounded-full bg-black flex items-center justify-center">
+                <Sparkles className="w-10 h-10 text-primary" />
+              </div>
+            </div>
+
+            <h2 className="text-3xl font-bold text-white mb-2">Quest Complete!</h2>
+            <p className="text-gray-400 mb-8">You&apos;re ready to mint your proof of participation.</p>
+
+            <button
+              onClick={handleSubmit}
+              disabled={isSubmitting}
+              className="w-full py-4 rounded-xl font-bold text-white bg-gradient-to-r from-primary to-secondary shadow-lg hover:shadow-primary/25 hover:scale-[1.02] active:scale-[0.98] transition-all relative overflow-hidden group/btn"
+            >
+              <span className="relative z-10 flex items-center justify-center gap-2">
+                {isSubmitting ? 'Minting...' : 'Claim Reward'}
+                {!isSubmitting && <ChevronRight className="w-5 h-5 group-hover/btn:translate-x-1 transition-transform" />}
+              </span>
+              <div className="absolute inset-0 bg-white/20 translate-x-[-100%] group-hover/btn:translate-x-[100%] transition-transform duration-700" />
+            </button>
+          </div>
+        </GlassCard>
+
+        <button
+          onClick={() => setShowCompletion(false)}
+          className="text-gray-500 hover:text-white transition-colors text-sm"
+        >
+          Review my answers
+        </button>
+      </div>
+    );
+  }
+
+  // Safety check if questions are missing or index out of bounds
+  if (!currentQuestion) {
+    return <div className="text-white">Loading quest...</div>;
+  }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-8 relative">
-      {/* Sticky Progress Bar */}
-      <div className="sticky top-4 z-20 mb-8">
-        <div className="bg-black/60 backdrop-blur-xl border border-white/10 p-4 rounded-2xl shadow-xl">
-          <div className="flex justify-between text-xs text-gray-400 mb-2 font-medium">
-            <span>Quest Progress</span>
-            <span className="text-white">{Math.round((Object.keys(answers).length / survey.questions.length) * 100)}%</span>
+    <div className="w-full max-w-2xl mx-auto">
+      {/* Progress Header */}
+      <div className="mb-8 space-y-4">
+        <div className="flex justify-between items-end">
+          <div>
+            <h2 className="text-sm font-medium text-primary mb-1">Quest Progress</h2>
+            <p className="text-2xl font-bold text-white">
+              Step {currentIndex + 1} <span className="text-gray-500 text-lg font-normal">/ {survey.questions.length}</span>
+            </p>
           </div>
-          <div className="h-2 bg-white/10 rounded-full overflow-hidden">
-            <div
-              className="h-full bg-gradient-to-r from-primary to-secondary transition-all duration-500 ease-out shadow-[0_0_10px_rgba(0,240,255,0.5)]"
-              style={{ width: `${(Object.keys(answers).length / survey.questions.length) * 100}%` }}
-            />
+          <div className="text-right">
+            <span className="text-xs font-mono text-gray-400">{Math.round(progress)}% XP</span>
           </div>
+        </div>
+
+        <div className="h-2 bg-white/5 rounded-full overflow-hidden border border-white/5">
+          <motion.div
+            className="h-full bg-gradient-to-r from-primary to-secondary shadow-[0_0_10px_rgba(0,240,255,0.5)]"
+            initial={{ width: 0 }}
+            animate={{ width: `${progress}%` }}
+            transition={{ duration: 0.5, ease: "easeOut" }}
+          />
         </div>
       </div>
 
-      {survey.questions.map((question, index) => {
-        const isAnswered = answers[question.id] !== undefined;
-        return (
-          <GlassCard
-            key={question.id}
-            className={`p-6 transition-all duration-500 border-white/10 relative overflow-visible group/card ${isAnswered ? 'bg-primary/5 border-primary/20' : 'hover:border-white/20'
-              }`}
+      {/* Question Card Container */}
+      <div className="relative min-h-[400px]">
+        <AnimatePresence initial={false} custom={direction} mode="wait">
+          <motion.div
+            key={currentIndex}
+            custom={direction}
+            variants={variants}
+            initial="enter"
+            animate="center"
+            exit="exit"
+            transition={{
+              x: { type: "spring", stiffness: 300, damping: 30 },
+              opacity: { duration: 0.2 }
+            }}
+            className="w-full"
           >
-            <h3 className="text-lg font-medium text-white mb-4 flex items-start gap-3">
-              <span className="flex-shrink-0 w-6 h-6 rounded-full bg-primary/20 text-primary text-sm flex items-center justify-center border border-primary/20">
-                {index + 1}
-              </span>
-              {question.text}
-            </h3>
+            <GlassCard className="p-8 border-white/10 relative overflow-hidden">
+              {/* Background Pattern */}
+              <div className="absolute top-0 right-0 p-32 bg-primary/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 pointer-events-none" />
 
-            <div className="space-y-3">
-              {question.options.map(option => (
-                <label
-                  key={option.id}
-                  className={`flex items-center p-4 rounded-xl border cursor-pointer transition-all duration-300 group relative overflow-hidden ${answers[question.id] === option.id
-                      ? 'border-primary bg-primary/10 shadow-[0_0_20px_rgba(0,240,255,0.15)] scale-[1.02]'
-                      : 'border-white/5 bg-white/5 hover:bg-white/10 hover:border-white/20 hover:scale-[1.01] active:scale-[0.98]'
-                    }`}
-                >
-                  {/* Selection Glow Effect */}
-                  {answers[question.id] === option.id && (
-                    <div className="absolute inset-0 bg-gradient-to-r from-primary/10 to-transparent opacity-50 transition-opacity" />
-                  )}
+              <h3 className="text-2xl font-medium text-white mb-8 relative z-10 leading-relaxed">
+                {currentQuestion.text}
+              </h3>
 
-                  <div className={`relative flex items-center justify-center w-6 h-6 rounded-full border-2 transition-all duration-300 z-10 ${answers[question.id] === option.id
-                      ? 'border-primary bg-primary shadow-lg scale-110'
-                      : 'border-gray-500 group-hover:border-gray-300'
-                    }`}>
-                    <div className={`w-2.5 h-2.5 rounded-full bg-black transition-transform duration-300 ${answers[question.id] === option.id ? 'scale-100' : 'scale-0'
-                      }`} />
-                    <input
-                      type="radio"
-                      name={question.id}
-                      value={option.id}
-                      checked={answers[question.id] === option.id}
-                      onChange={() => handleOptionSelect(question.id, option.id)}
-                      className="absolute opacity-0 w-full h-full cursor-pointer"
-                    />
-                  </div>
-                  <span className={`ml-4 font-medium transition-colors duration-300 z-10 ${answers[question.id] === option.id ? 'text-white' : 'text-gray-400 group-hover:text-gray-200'
-                    }`}>
-                    {option.text}
-                  </span>
-                </label>
-              ))}
-            </div>
-          </GlassCard>
-        );
-      })}
+              <div className="space-y-3 relative z-10">
+                {currentQuestion.options.map((option) => (
+                  <button
+                    key={option.id}
+                    onClick={() => handleOptionSelect(currentQuestion.id, option.id)}
+                    className={`w-full text-left group relative p-4 rounded-xl border transition-all duration-300 ${answers[currentQuestion.id] === option.id
+                      ? 'border-primary bg-primary/10 shadow-[0_0_15px_rgba(0,240,255,0.15)]'
+                      : 'border-white/5 bg-white/5 hover:bg-white/10 hover:border-white/20'
+                      }`}
+                  >
+                    <div className="flex items-center gap-4">
+                      <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors ${answers[currentQuestion.id] === option.id
+                        ? 'border-primary bg-primary'
+                        : 'border-gray-500 group-hover:border-gray-300'
+                        }`}>
+                        {answers[currentQuestion.id] === option.id && (
+                          <motion.div
+                            initial={{ scale: 0 }}
+                            animate={{ scale: 1 }}
+                            className="w-2.5 h-2.5 bg-black rounded-full"
+                          />
+                        )}
+                      </div>
+                      <span className={`text-lg font-medium transition-colors ${answers[currentQuestion.id] === option.id ? 'text-white' : 'text-gray-300 group-hover:text-white'
+                        }`}>
+                        {option.text}
+                      </span>
+                    </div>
 
-      <div className="flex items-center justify-between pt-4">
-        <p className="text-sm text-gray-400">
-          {Object.keys(answers).length} of {survey.questions.length} questions answered
-        </p>
+                    {/* Interactive shine effect on hover */}
+                    <div className="absolute inset-0 rounded-xl overflow-hidden pointer-events-none">
+                      <div className="absolute top-0 left-[-100%] w-full h-full bg-gradient-to-r from-transparent via-white/5 to-transparent transition-transform duration-1000 group-hover:translate-x-[200%]" />
+                    </div>
+                  </button>
+                ))}
+              </div>
+            </GlassCard>
+          </motion.div>
+        </AnimatePresence>
+      </div>
 
+      {/* Navigation */}
+      <div className="mt-8 flex justify-between items-center">
         <button
-          type="submit"
-          disabled={!allQuestionsAnswered || isSubmitting}
-          className={`px-8 py-4 rounded-xl font-bold transition-all shadow-xl group relative overflow-hidden ${allQuestionsAnswered && !isSubmitting
-            ? 'bg-gradient-to-r from-primary to-secondary text-white hover:shadow-primary/25 hover:scale-[1.02]'
-            : 'bg-white/5 text-gray-500 cursor-not-allowed border border-white/5'
+          onClick={handlePrevious}
+          disabled={currentIndex === 0}
+          className={`flex items-center gap-2 px-6 py-3 rounded-lg font-medium transition-all ${currentIndex === 0
+            ? 'text-gray-600 cursor-not-allowed'
+            : 'text-gray-400 hover:text-white hover:bg-white/5'
             }`}
         >
-          <div className="absolute inset-0 bg-white/20 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-700" />
-          {isSubmitting ? 'Verifying Answers...' : 'Complete Quest & Connect'}
+          <ChevronLeft className="w-5 h-5" />
+          Previous
+        </button>
+
+        <button
+          onClick={handleNext}
+          disabled={!isAnswered}
+          className={`flex items-center gap-2 px-8 py-3 rounded-xl font-bold transition-all shadow-lg ${isAnswered
+            ? 'bg-white text-black hover:scale-105 hover:shadow-white/20'
+            : 'bg-white/10 text-gray-500 cursor-not-allowed'
+            }`}
+        >
+          {isLastQuestion ? 'Finish Quest' : 'Next Step'}
+          {isLastQuestion ? <Sparkles className="w-5 h-5" /> : <ChevronRight className="w-5 h-5" />}
         </button>
       </div>
-    </form>
+    </div>
   );
 }
-

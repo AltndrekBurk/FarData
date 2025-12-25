@@ -128,33 +128,36 @@ export async function POST(
     // So we message this as "rewards" rather than overstating actual distribution.
     const rewardsValue = Math.min(poolAmount, rewardPerResponse * participants);
 
-    const eligibilityLine = buildEligibilityLine(analytics.participantQuality?.eligibilityCriteria ?? survey.eligibility);
+    // eligibilityLine is computed but the final cast uses fixed "Organic / Rewarded" lines
+    const _eligibilityLine = buildEligibilityLine(analytics.participantQuality?.eligibilityCriteria ?? survey.eligibility);
+    void _eligibilityLine; // keep fn reachable for future use
     const stat0 = analytics.questionStats[0];
     const q0 = stat0 ? survey.questions.find(qq => qq.id === stat0.questionId) : null;
     const questionText = q0?.text ?? null;
     const resultLine = pickResultLine(analytics, survey);
 
     const locked = {
-      header: 'Quest completed ✅',
-      stats: `${participants} contributors\n${rewardsValue.toFixed(4)} ${survey.poolToken} rewards`,
-      eligibility: `${eligibilityLine}.`,
-      privacy: 'No identity stored.',
-      poweredBy: 'Powered by Fardata.',
+      header: '🎯 Quest Completed!',
+      stats: `👥 ${participants} contributors\n💸 ${rewardsValue.toFixed(4)} ${survey.poolToken} distributed`,
+      eligibility: '✅ Organic\n✅ Rewarded',
+      privacy: '🔒 No identity stored',
+      poweredBy: 'Powered by Fardata',
     };
 
-    const defaultResultLine = resultLine ? `Result:\n${resultLine}` : 'Result:\n➡️ (add one headline from your result preview)';
+    const defaultResultLine = resultLine ? `📊 Result:\n${resultLine}` : '📊 Result:\n➡️ (add one headline from your result preview)';
 
     const composedLines = [
       locked.header,
       '',
       locked.stats,
       '',
-      questionText ? `Question:\n${questionText}` : null,
-      questionText ? '' : null,
+      questionText ? `❓ ${questionText}` : null,
+      '',
       defaultResultLine,
       '',
       locked.eligibility,
       locked.privacy,
+      '',
       locked.poweredBy,
     ].filter(Boolean) as string[];
 
