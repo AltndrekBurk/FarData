@@ -83,14 +83,14 @@ export function WelcomeScreen({ isPending, isInMiniApp, onAccept }: WelcomeScree
                                 <Shield className="w-5 h-5 text-accent mt-0.5 flex-shrink-0" />
                                 <div>
                                     <p className="text-xs text-gray-300 mb-2">
-                                        <span className="font-semibold text-white">Gizlilik Garantisi:</span> Kimliğiniz yalnızca uygunluk kontrolü için kullanılır ve yanıtlarınızla <span className="text-accent">asla ilişkilendirilmez.</span>
+                                        <span className="font-semibold text-white">Privacy Guarantee:</span> Your identity is used only for eligibility checks and is <span className="text-accent">never linked</span> to your responses.
                                     </p>
                                     <div className="flex flex-wrap gap-2 mt-2">
                                         <span className="inline-flex items-center gap-1 text-[10px] text-green-400 bg-green-500/10 px-2 py-1 rounded-full">
-                                            <CheckCircle className="w-3 h-3" /> Anonim Cevaplar
+                                            <CheckCircle className="w-3 h-3" /> Anonymous Responses
                                         </span>
                                         <span className="inline-flex items-center gap-1 text-[10px] text-primary bg-primary/10 px-2 py-1 rounded-full">
-                                            <CheckCircle className="w-3 h-3" /> Kimlik Korumalı
+                                            <CheckCircle className="w-3 h-3" /> Identity Protected
                                         </span>
                                     </div>
                                 </div>
@@ -109,11 +109,11 @@ export function WelcomeScreen({ isPending, isInMiniApp, onAccept }: WelcomeScree
                         {isPending ? (
                             <>
                                 <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                                Bağlanıyor...
+                                Connecting...
                             </>
                         ) : (
                             <>
-                                {isInMiniApp ? 'Kabul Et ve Devam Et' : 'Başla'}
+                                {isInMiniApp ? 'Accept & Continue' : 'Get Started'}
                                 <svg className="w-5 h-5 group-hover:translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
                                 </svg>
@@ -124,8 +124,8 @@ export function WelcomeScreen({ isPending, isInMiniApp, onAccept }: WelcomeScree
                     {/* Mini App Auth Info */}
                     {isInMiniApp && (
                         <p className="text-center text-gray-500 text-[10px] mb-4">
-                            Devam ederek gizlilik politikasını kabul etmiş olursunuz.
-                            <br />Cüzdan bağlantısı sadece ödül almak istediğinizde istenecektir.
+                            By continuing, you accept our privacy policy.
+                            <br />Wallet connection will only be requested when claiming rewards.
                         </p>
                     )}
 

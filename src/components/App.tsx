@@ -64,7 +64,7 @@ export default function App() {
       <div className="min-h-screen bg-[#050510] flex items-center justify-center">
         <div className="flex flex-col items-center gap-4">
           <div className="w-12 h-12 rounded-full border-2 border-primary border-t-transparent animate-spin" />
-          <div className="text-primary text-sm font-medium animate-pulse">FarData Başlatılıyor...</div>
+          <div className="text-primary text-sm font-medium animate-pulse">Initializing FarData...</div>
         </div>
       </div>
     );
