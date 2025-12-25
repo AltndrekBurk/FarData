@@ -19,6 +19,88 @@
  */
 
 import { requireNeynarEligibility } from '~/lib/config';
+import { put, list, del } from '@vercel/blob';
+
+const PARTICIPATION_FILE = 'data/participation.json';
+
+const isBlobConfigured = () => {
+  return !!process.env.BLOB_READ_WRITE_TOKEN;
+};
+
+// In-memory participation storage fallback (serverless instances may reset)
+declare global {
+  // eslint-disable-next-line no-var
+  var __participationHashes: Map<string, Set<string>> | undefined;
+}
+const participationHashes: Map<string, Set<string>> = globalThis.__participationHashes || new Map();
+globalThis.__participationHashes = participationHashes;
+
+let participationCache: Map<string, Set<string>> | null = null;
+let participationCacheTs = 0;
+const PARTICIPATION_CACHE_TTL = 5000;
+
+async function loadParticipationFromBlob(): Promise<Map<string, Set<string>>> {
+  try {
+    const { blobs } = await list({ prefix: 'data/' });
+    const blob = blobs.find(b => b.pathname === PARTICIPATION_FILE);
+    if (!blob) return new Map();
+
+    const res = await fetch(blob.url);
+    const json = await res.json();
+
+    const map = new Map<string, Set<string>>();
+    for (const [surveyId, hashes] of Object.entries(json as Record<string, string[]>)) {
+      map.set(surveyId, new Set(Array.isArray(hashes) ? hashes : []));
+    }
+    return map;
+  } catch (error) {
+    console.error('[Blob] Error loading participation hashes:', error);
+    return new Map();
+  }
+}
+
+async function saveParticipationToBlob(map: Map<string, Set<string>>): Promise<void> {
+  try {
+    const data: Record<string, string[]> = {};
+    for (const [surveyId, hashes] of map.entries()) {
+      data[surveyId] = Array.from(hashes);
+    }
+
+    try {
+      const { blobs } = await list({ prefix: 'data/' });
+      const old = blobs.find(b => b.pathname === PARTICIPATION_FILE);
+      if (old) await del(old.url);
+    } catch {
+      // ignore
+    }
+
+    await put(PARTICIPATION_FILE, JSON.stringify(data), {
+      access: 'public',
+      addRandomSuffix: false,
+    });
+  } catch (error) {
+    console.error('[Blob] Error saving participation hashes:', error);
+    throw error;
+  }
+}
+
+async function getParticipationMap(): Promise<Map<string, Set<string>>> {
+  if (!isBlobConfigured()) return participationHashes;
+
+  const now = Date.now();
+  if (!participationCache || now - participationCacheTs > PARTICIPATION_CACHE_TTL) {
+    participationCache = await loadParticipationFromBlob();
+    participationCacheTs = now;
+  }
+  return participationCache;
+}
+
+async function updateParticipationMap(map: Map<string, Set<string>>): Promise<void> {
+  if (!isBlobConfigured()) return;
+  await saveParticipationToBlob(map);
+  participationCache = map;
+  participationCacheTs = Date.now();
+}
 
 function buildNeynarHeaders(apiKey: string): Record<string, string> {
   // Neynar examples differ between `api_key` and `x-api-key` depending on endpoint/version.
@@ -485,9 +567,11 @@ export async function hasAlreadyParticipated(
 ): Promise<boolean> {
   // Create anonymous hash - FID is not stored, only hash
   const participationHash = await createParticipationHash(fid, surveyId);
-  
-  // Check against stored hashes
-  return checkParticipationHash(participationHash, surveyId);
+
+  // Check against stored hashes (Blob-backed when available)
+  const map = await getParticipationMap();
+  const set = map.get(surveyId);
+  return set?.has(participationHash) || false;
 }
 
 /**
@@ -499,7 +583,10 @@ export async function recordParticipation(
   surveyId: string
 ): Promise<void> {
   const participationHash = await createParticipationHash(fid, surveyId);
-  await storeParticipationHash(participationHash, surveyId);
+  const map = await getParticipationMap();
+  if (!map.has(surveyId)) map.set(surveyId, new Set());
+  map.get(surveyId)!.add(participationHash);
+  await updateParticipationMap(map);
 }
 
 /**
@@ -512,20 +599,5 @@ async function createParticipationHash(fid: number, surveyId: string): Promise<s
   const hashBuffer = await crypto.subtle.digest('SHA-256', data);
   const hashArray = Array.from(new Uint8Array(hashBuffer));
   return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-}
-
-// In-memory participation storage (replace with DB in production)
-const participationHashes: Map<string, Set<string>> = new Map();
-
-function checkParticipationHash(hash: string, surveyId: string): boolean {
-  const surveyHashes = participationHashes.get(surveyId);
-  return surveyHashes?.has(hash) || false;
-}
-
-async function storeParticipationHash(hash: string, surveyId: string): Promise<void> {
-  if (!participationHashes.has(surveyId)) {
-    participationHashes.set(surveyId, new Set());
-  }
-  participationHashes.get(surveyId)!.add(hash);
 }
 

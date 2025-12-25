@@ -91,6 +91,15 @@ export async function POST(
     const { answers } = parseResult.data;
     payoutAddress = parseResult.data.payoutAddress; // RAM only
     fid = parseResult.data.fid || null; // From Mini App context
+
+    // If eligibility system is enabled, require FID so we can enforce duplicate prevention (Phase 1 rules).
+    if (isFeatureEnabled('NEYNAR_ELIGIBILITY') && !fid) {
+      payoutAddress = null;
+      return NextResponse.json(
+        { success: false, error: 'FID is required to participate in this quest (Mini App context)' },
+        { status: 400 }
+      );
+    }
     
     // Check survey exists and is active
     const survey = await getSurvey(id);
