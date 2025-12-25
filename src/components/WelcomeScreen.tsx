@@ -1,6 +1,6 @@
 import { useConnect } from 'wagmi';
 import { coinbaseWallet } from 'wagmi/connectors';
-import { Lock, Wallet, Zap, Coins, Microscope, Users } from 'lucide-react';
+import { Lock, Wallet, Zap, Coins, Microscope, Users, CheckCircle, Shield } from 'lucide-react';
 import { APP_NAME } from '~/lib/constants';
 import { GlassCard } from '~/components/ui/GlassCard';
 import { DataBackground } from '~/components/ui/DataBackground';
@@ -8,10 +8,23 @@ import { DataBackground } from '~/components/ui/DataBackground';
 interface WelcomeScreenProps {
     isPending: boolean;
     isInMiniApp: boolean;
+    onAccept?: () => void;
 }
 
-export function WelcomeScreen({ isPending, isInMiniApp }: WelcomeScreenProps) {
+export function WelcomeScreen({ isPending, isInMiniApp, onAccept }: WelcomeScreenProps) {
     const { connect } = useConnect();
+
+    // Mini app içindeyken direkt devam et, cüzdan bağlamaya gerek yok
+    // docs/llms-full.txt: "Defer authentication: Let users explore and reach first value before prompting"
+    const handleGetStarted = () => {
+        if (isInMiniApp && onAccept) {
+            // Mini app'te FID zaten var, cüzdan sadece ödeme zamanı istenir
+            onAccept();
+        } else {
+            // Web'de normal cüzdan bağlantısı
+            connect({ connector: coinbaseWallet({ appName: 'FarData' }) });
+        }
+    };
 
     return (
         <div className="min-h-screen flex items-center justify-center p-4 relative overflow-hidden">
@@ -62,28 +75,59 @@ export function WelcomeScreen({ isPending, isInMiniApp }: WelcomeScreenProps) {
                             </GlassCard>
                         ))}
                     </div>
+
+                    {/* Mini App Privacy Notice */}
+                    {isInMiniApp && (
+                        <div className="mb-6 p-4 bg-white/5 border border-white/10 rounded-xl">
+                            <div className="flex items-start gap-3">
+                                <Shield className="w-5 h-5 text-accent mt-0.5 flex-shrink-0" />
+                                <div>
+                                    <p className="text-xs text-gray-300 mb-2">
+                                        <span className="font-semibold text-white">Gizlilik Garantisi:</span> Kimliğiniz yalnızca uygunluk kontrolü için kullanılır ve yanıtlarınızla <span className="text-accent">asla ilişkilendirilmez.</span>
+                                    </p>
+                                    <div className="flex flex-wrap gap-2 mt-2">
+                                        <span className="inline-flex items-center gap-1 text-[10px] text-green-400 bg-green-500/10 px-2 py-1 rounded-full">
+                                            <CheckCircle className="w-3 h-3" /> Anonim Cevaplar
+                                        </span>
+                                        <span className="inline-flex items-center gap-1 text-[10px] text-primary bg-primary/10 px-2 py-1 rounded-full">
+                                            <CheckCircle className="w-3 h-3" /> Kimlik Korumalı
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
                     {/* Action Button */}
                     <button
-                        onClick={() => connect({ connector: coinbaseWallet({ appName: 'FarData' }) })}
+                        onClick={handleGetStarted}
                         disabled={isPending}
-                        className="w-full py-4 bg-gradient-to-r from-secondary to-primary text-white rounded-xl font-bold text-lg shadow-[0_4px_20px_rgba(112,0,255,0.4)] hover:shadow-[0_4px_30px_rgba(0,240,255,0.6)] transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2 relative overflow-hidden group mb-12"
+                        className="w-full py-4 bg-gradient-to-r from-secondary to-primary text-white rounded-xl font-bold text-lg shadow-[0_4px_20px_rgba(112,0,255,0.4)] hover:shadow-[0_4px_30px_rgba(0,240,255,0.6)] transition-all hover:scale-[1.02] active:scale-[0.98] disabled:opacity-50 flex items-center justify-center gap-2 relative overflow-hidden group mb-8"
                     >
                         <div className="absolute inset-0 bg-white/20 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-700" />
 
                         {isPending ? (
                             <>
                                 <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                                Connecting...
+                                Bağlanıyor...
                             </>
                         ) : (
                             <>
-                                Get Started
+                                {isInMiniApp ? 'Kabul Et ve Devam Et' : 'Başla'}
                                 <svg className="w-5 h-5 group-hover:translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
                                 </svg>
                             </>
                         )}
                     </button>
+
+                    {/* Mini App Auth Info */}
+                    {isInMiniApp && (
+                        <p className="text-center text-gray-500 text-[10px] mb-4">
+                            Devam ederek gizlilik politikasını kabul etmiş olursunuz.
+                            <br />Cüzdan bağlantısı sadece ödül almak istediğinizde istenecektir.
+                        </p>
+                    )}
 
                     {/* Value Propositions */}
                     <div className="space-y-6">
