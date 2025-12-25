@@ -22,8 +22,9 @@ import {
 import { baseSepolia } from 'viem/chains';
 import { privateKeyToAccount } from 'viem/accounts';
 
-// Contract address (to be updated after deployment)
-export const SURVEY_POOL_ADDRESS = (process.env.NEXT_PUBLIC_SURVEY_POOL_ADDRESS || '0x0000000000000000000000000000000000000000') as `0x${string}`;
+// Contract address on Base Sepolia (deployed 2025-12-25)
+// Fallback to deployed address if env not set
+export const SURVEY_POOL_ADDRESS = (process.env.NEXT_PUBLIC_SURVEY_POOL_ADDRESS || '0x925Ed633fB1A073155A133D45DB7dE92c3B1E198') as `0x${string}`;
 
 // Contract ABI (only the functions we need)
 export const SURVEY_POOL_ABI = [
