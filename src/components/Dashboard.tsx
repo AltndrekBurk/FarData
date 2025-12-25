@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useDisconnect } from 'wagmi';
-import { Search, Database, Wallet, Plus, LogOut, User, BarChart, Shield, Zap, Lock, ChevronRight } from 'lucide-react';
+import { Search, Database, Wallet, Plus, LogOut, User, BarChart, Shield, Zap, Lock, ChevronRight, Microscope } from 'lucide-react';
 import { GlassCard } from '~/components/ui/GlassCard';
 import { DataBackground } from '~/components/ui/DataBackground';
 
@@ -87,7 +87,7 @@ export function Dashboard({ pfpUrl, displayName, fid, address, isInMiniApp, isCo
                             <div className="absolute inset-0 bg-gradient-to-r from-secondary to-primary opacity-80" />
                         )}
                         <span className="relative z-10 flex items-center justify-center gap-2">
-                            <Search className="w-4 h-4" /> Participate
+                            <Zap className="w-4 h-4" /> Explore Quests
                         </span>
                     </button>
                     <button
@@ -101,7 +101,7 @@ export function Dashboard({ pfpUrl, displayName, fid, address, isInMiniApp, isCo
                             <div className="absolute inset-0 bg-gradient-to-r from-secondary to-primary opacity-80" />
                         )}
                         <span className="relative z-10 flex items-center justify-center gap-2">
-                            <Database className="w-4 h-4" /> Researcher
+                            <Microscope className="w-4 h-4" /> Survey Architect
                         </span>
                     </button>
                 </div>
@@ -114,11 +114,11 @@ export function Dashboard({ pfpUrl, displayName, fid, address, isInMiniApp, isCo
                                 <GlassCard hoverEffect className="p-5 group">
                                     <div className="flex items-center gap-4">
                                         <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-primary to-blue-600 flex items-center justify-center text-white shadow-lg group-hover:scale-110 transition-transform">
-                                            <Search className="w-6 h-6" />
+                                            <Zap className="w-6 h-6 border-2 border-white/20 rounded-full p-1" />
                                         </div>
                                         <div className="flex-1">
-                                            <h3 className="text-lg font-bold text-white mb-1 group-hover:text-primary transition-colors">Explore Studies</h3>
-                                            <p className="text-gray-400 text-xs">Participate & Earn ETH</p>
+                                            <h3 className="text-lg font-bold text-white mb-1 group-hover:text-primary transition-colors">Start Quests</h3>
+                                            <p className="text-gray-400 text-xs">Help researchers & Earn Rewards</p>
                                         </div>
                                         <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center group-hover:bg-primary group-hover:text-black transition-all">
                                             <ChevronRight className="w-5 h-5" />
@@ -134,8 +134,8 @@ export function Dashboard({ pfpUrl, displayName, fid, address, isInMiniApp, isCo
                                             <Wallet className="w-6 h-6" />
                                         </div>
                                         <div className="flex-1">
-                                            <h3 className="text-lg font-bold text-white mb-1 group-hover:text-accent transition-colors">My Earnings</h3>
-                                            <p className="text-gray-400 text-xs">Track your rewards</p>
+                                            <h3 className="text-lg font-bold text-white mb-1 group-hover:text-accent transition-colors">My Rewards</h3>
+                                            <p className="text-gray-400 text-xs">Track your earned ETH</p>
                                         </div>
                                         <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center group-hover:bg-accent group-hover:text-black transition-all">
                                             <ChevronRight className="w-5 h-5" />
@@ -153,8 +153,8 @@ export function Dashboard({ pfpUrl, displayName, fid, address, isInMiniApp, isCo
                                             <BarChart className="w-6 h-6" />
                                         </div>
                                         <div className="flex-1">
-                                            <h3 className="text-lg font-bold text-white mb-1 group-hover:text-secondary transition-colors">Research Dashboard</h3>
-                                            <p className="text-gray-400 text-xs">Analytics & Management</p>
+                                            <h3 className="text-lg font-bold text-white mb-1 group-hover:text-secondary transition-colors">Survey Dashboard</h3>
+                                            <p className="text-gray-400 text-xs">Manage your research assets</p>
                                         </div>
                                         <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center group-hover:bg-secondary group-hover:text-white transition-all">
                                             <ChevronRight className="w-5 h-5" />
@@ -170,8 +170,8 @@ export function Dashboard({ pfpUrl, displayName, fid, address, isInMiniApp, isCo
                                             <Plus className="w-6 h-6" />
                                         </div>
                                         <div className="flex-1">
-                                            <h3 className="text-lg font-bold text-white mb-1 group-hover:text-pink-400 transition-colors">Create Study</h3>
-                                            <p className="text-gray-400 text-xs">Launch new research</p>
+                                            <h3 className="text-lg font-bold text-white mb-1 group-hover:text-pink-400 transition-colors">New Survey</h3>
+                                            <p className="text-gray-400 text-xs">Deploy the source of truth</p>
                                         </div>
                                         <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center group-hover:bg-pink-500 group-hover:text-white transition-all">
                                             <ChevronRight className="w-5 h-5" />

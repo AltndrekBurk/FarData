@@ -51,10 +51,10 @@ export function WelcomeScreen({ isPending, isInMiniApp, onAccept }: WelcomeScree
                             {APP_NAME}
                         </h1>
                         <p className="text-primary text-xl font-light tracking-wide mb-2 text-glow-primary">
-                            Discover • Research • Earn
+                            Discover • Join Quests • Earn
                         </p>
                         <p className="text-gray-400 text-sm">
-                            Privacy-first data collection on Farcaster
+                            The Precision Social Data Hub for Farcaster
                         </p>
                     </div>
 
@@ -136,15 +136,15 @@ export function WelcomeScreen({ isPending, isInMiniApp, onAccept }: WelcomeScree
                         </h3>
 
                         <div className="grid gap-4">
-                            {/* Onchain Proof Data */}
+                            {/* Precision Social Data */}
                             <div className="flex gap-4 items-start group">
                                 <div className="w-10 h-10 rounded-lg bg-accent/10 flex items-center justify-center flex-shrink-0 group-hover:bg-accent/20 transition-colors">
-                                    <Microscope className="w-5 h-5 text-accent" />
+                                    <Zap className="w-5 h-5 text-accent" />
                                 </div>
                                 <div>
-                                    <h4 className="text-white font-medium mb-1">Onchain Proof Data</h4>
+                                    <h4 className="text-white font-medium mb-1">Precision Social Data</h4>
                                     <p className="text-xs text-gray-400 leading-relaxed">
-                                        Real human responses backed by cryptographic proof on Base.
+                                        Real human insights backed by onchain activity proof.
                                     </p>
                                 </div>
                             </div>

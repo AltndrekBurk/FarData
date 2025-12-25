@@ -105,7 +105,7 @@ export default function DashboardPage() {
             href="/dashboard/create"
             className="px-4 py-2 bg-primary text-black font-semibold rounded-xl hover:bg-primary/90 transition-all flex items-center gap-2 shadow-lg shadow-primary/20"
           >
-            <Plus className="w-4 h-4" /> Create Study
+            <Plus className="w-4 h-4" /> New Survey
           </Link>
         </div>
       </div>
@@ -122,16 +122,16 @@ export default function DashboardPage() {
             <BarChart className="w-10 h-10 text-gray-600" />
           </div>
           <h2 className="text-xl font-medium text-white mb-2">
-            No Surveys Yet
+            No Surveys Active
           </h2>
           <p className="text-gray-400 mb-8">
-            Create your first survey to start collecting data
+            Deploy your first survey to start collecting data missions
           </p>
           <Link
             href="/dashboard/create"
             className="px-6 py-3 bg-gradient-to-r from-secondary to-primary text-white font-bold rounded-xl shadow-lg shadow-purple-900/20 hover:shadow-purple-900/40 transition-all inline-flex items-center gap-2"
           >
-            <Plus className="w-4 h-4" /> Create Survey
+            <Plus className="w-4 h-4" /> Launch New Survey
           </Link>
         </GlassCard>
       ) : (

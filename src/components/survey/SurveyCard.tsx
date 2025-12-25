@@ -11,40 +11,40 @@ interface SurveyCardProps {
 }
 
 /**
- * Study preview card.
- * Shows study metadata. Parent component should wrap with Link.
+ * Quest preview card.
+ * Shows quest metadata and rewards. Parent component should wrap with Link.
  */
 export function SurveyCard({ survey, isResearcherView = false }: SurveyCardProps) {
   const statusConfig: Record<SurveyStatus, { bg: string; text: string; label: string }> = {
-    [SurveyStatus.DRAFT]: { 
-      bg: 'bg-gray-500/20', 
-      text: 'text-gray-300', 
-      label: 'DRAFT' 
+    [SurveyStatus.DRAFT]: {
+      bg: 'bg-gray-500/20',
+      text: 'text-gray-300',
+      label: 'DRAFT'
     },
-    [SurveyStatus.PENDING_PAYMENT]: { 
-      bg: 'bg-yellow-500/20', 
-      text: 'text-yellow-300', 
-      label: 'PENDING' 
+    [SurveyStatus.PENDING_PAYMENT]: {
+      bg: 'bg-yellow-500/20',
+      text: 'text-yellow-300',
+      label: 'PENDING'
     },
-    [SurveyStatus.ACTIVE]: { 
-      bg: 'bg-green-500/20', 
-      text: 'text-green-300', 
-      label: 'ACTIVE' 
+    [SurveyStatus.ACTIVE]: {
+      bg: 'bg-green-500/20',
+      text: 'text-green-300',
+      label: 'ACTIVE'
     },
-    [SurveyStatus.CLOSED]: { 
-      bg: 'bg-red-500/20', 
-      text: 'text-red-300', 
-      label: 'CLOSED' 
+    [SurveyStatus.CLOSED]: {
+      bg: 'bg-red-500/20',
+      text: 'text-red-300',
+      label: 'CLOSED'
     },
   };
-  
+
   const poolAmount = parseFloat(survey.poolAmount);
-  const rewardPerResponse = poolAmount > 0 
+  const rewardPerResponse = poolAmount > 0
     ? (poolAmount / survey.targetResponses).toFixed(6)
     : '0';
-  
+
   const status = statusConfig[survey.status];
-  
+
   return (
     <GlassCard className="p-5 h-full" hoverEffect={true}>
       {/* Header */}
@@ -56,24 +56,24 @@ export function SurveyCard({ survey, isResearcherView = false }: SurveyCardProps
           {status.label}
         </span>
       </div>
-      
+
       {/* Description */}
       {survey.description && (
         <p className="text-gray-400 text-sm mb-4 line-clamp-2">
           {survey.description}
         </p>
       )}
-      
+
       {/* Eligibility Badge - only for participant view */}
       {!isResearcherView && survey.eligibility && (
         <div className="mb-4 p-2.5 bg-amber-500/10 rounded-xl border border-amber-500/20">
           <p className="text-amber-300 text-xs font-medium flex items-center gap-1.5">
-            <Target className="w-3.5 h-3.5" /> 
+            <Target className="w-3.5 h-3.5" />
             Requirements Apply
           </p>
         </div>
       )}
-      
+
       {/* Stats Grid */}
       <div className="grid grid-cols-2 gap-3 text-sm">
         <div className="flex items-center gap-2">
@@ -85,7 +85,7 @@ export function SurveyCard({ survey, isResearcherView = false }: SurveyCardProps
             <p className="font-semibold text-white">{survey.questions.length}</p>
           </div>
         </div>
-        
+
         <div className="flex items-center gap-2">
           <div className="w-7 h-7 rounded-lg bg-white/5 flex items-center justify-center">
             <Users className="w-3.5 h-3.5 text-gray-500" />
@@ -97,33 +97,33 @@ export function SurveyCard({ survey, isResearcherView = false }: SurveyCardProps
             </p>
           </div>
         </div>
-        
+
         <div className="flex items-center gap-2">
           <div className="w-7 h-7 rounded-lg bg-white/5 flex items-center justify-center">
-            <Coins className="w-3.5 h-3.5 text-gray-500" />
+            <Coins className="w-3.5 h-3.5 text-accent" />
           </div>
           <div>
-            <p className="text-xs text-gray-500">Pool</p>
+            <p className="text-xs text-gray-500">Quest Pool</p>
             <p className="font-semibold text-white">
               {survey.poolAmount} {survey.poolToken}
             </p>
           </div>
         </div>
-        
+
         {!isResearcherView && (
-          <div className="flex items-center gap-2">
-            <div className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center">
+          <div className="flex items-center gap-2 mt-1 p-1 bg-primary/5 rounded-lg border border-primary/10">
+            <div className="w-7 h-7 rounded-lg bg-primary/20 flex items-center justify-center shadow-[0_0_10px_rgba(0,240,255,0.2)]">
               <span className="text-sm">💰</span>
             </div>
             <div>
-              <p className="text-xs text-gray-500">Reward</p>
-              <p className="font-semibold text-primary">
+              <p className="text-[10px] text-primary/70 uppercase font-bold tracking-tight">Your Reward</p>
+              <p className="font-bold text-primary text-sm">
                 {rewardPerResponse} {survey.poolToken}
               </p>
             </div>
           </div>
         )}
-        
+
         {isResearcherView && (
           <div className="flex items-center gap-2">
             <div className="w-7 h-7 rounded-lg bg-secondary/10 flex items-center justify-center">
@@ -138,7 +138,7 @@ export function SurveyCard({ survey, isResearcherView = false }: SurveyCardProps
           </div>
         )}
       </div>
-      
+
       {/* Eligibility Criteria Summary for Researcher */}
       {isResearcherView && survey.eligibility && (
         <div className="mt-4 pt-3 border-t border-white/5">

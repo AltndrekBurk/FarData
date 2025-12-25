@@ -7,7 +7,7 @@ import { useMiniKit, useIsInMiniApp } from '@coinbase/onchainkit/minikit';
  * MiniAppReady component
  * 
  * Per docs/llms-full.txt and Base Mini App requirements:
- * 1. Call setMiniAppReady() to dismiss splash screen
+ * 1. Call setFrameReady() to dismiss splash screen
  * 2. Get context from MiniKitProvider (user info, client capabilities)
  * 
  * Context includes:
@@ -16,16 +16,16 @@ import { useMiniKit, useIsInMiniApp } from '@coinbase/onchainkit/minikit';
  * - location (where mini app was opened from)
  */
 export function MiniAppReady({ children }: { children?: React.ReactNode }) {
-  const { setMiniAppReady, isMiniAppReady } = useMiniKit();
+  const { setFrameReady, isFrameReady } = useMiniKit();
 
   useEffect(() => {
     // Signal that the mini app is ready - dismisses splash screen
-    if (!isMiniAppReady) {
-      setMiniAppReady().catch(() => {
+    if (!isFrameReady) {
+      setFrameReady().catch(() => {
         // Not in mini app context - silent fail is expected
       });
     }
-  }, [setMiniAppReady, isMiniAppReady]);
+  }, [setFrameReady, isFrameReady]);
 
   return children ? <>{children}</> : null;
 }
@@ -39,12 +39,12 @@ export function MiniAppReady({ children }: { children?: React.ReactNode }) {
  *  from the client to reduce typing and confusion"
  */
 export function useMiniAppContext() {
-  const { context, isMiniAppReady } = useMiniKit();
+  const { context, isFrameReady } = useMiniKit();
   const isInMiniApp = useIsInMiniApp();
 
   return {
     context,
-    isReady: isMiniAppReady,
+    isReady: isFrameReady,
     isInMiniApp,
   };
 }

@@ -231,7 +231,7 @@ export default function SurveyAnalyticsPage() {
               onClick={handleSubmitForPayment}
               className="px-6 py-2.5 bg-primary text-black font-bold rounded-xl hover:bg-primary/90 transition-all shadow-lg shadow-primary/20"
             >
-              {parseFloat(survey.poolAmount) === 0 ? 'Activate Study' : 'Ready to Fund'}
+              {parseFloat(survey.poolAmount) === 0 ? 'Activate Survey' : 'Ready to Fund'}
             </button>
           )}
           {survey.status === SurveyStatus.ACTIVE && (
@@ -239,7 +239,7 @@ export default function SurveyAnalyticsPage() {
               onClick={handleClose}
               className="px-6 py-2.5 bg-red-500/10 text-red-400 border border-red-500/20 rounded-xl hover:bg-red-500/20 transition-all"
             >
-              Close Study
+              Close Survey
             </button>
           )}
         </div>

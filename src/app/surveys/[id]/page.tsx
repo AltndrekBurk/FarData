@@ -56,11 +56,11 @@ export default function SurveyDetailPage() {
   const [pendingAnswers, setPendingAnswers] = useState<Answer[] | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [authStep, setAuthStep] = useState<'none' | 'wallet' | 'submitting'>('none');
-  
+
   // Eligibility state
   const [eligibilityChecking, setEligibilityChecking] = useState(false);
   const [eligibilityResult, setEligibilityResult] = useState<EligibilityCheckResult | null>(null);
-  
+
   // Claim state
   const [claimData, setClaimData] = useState<{
     nonce: string;
@@ -83,7 +83,7 @@ export default function SurveyDetailPage() {
           setError(data.error);
         }
       } catch {
-        setError('Failed to load study');
+        setError('Failed to load quest');
       } finally {
         setLoading(false);
       }
@@ -95,7 +95,7 @@ export default function SurveyDetailPage() {
   useEffect(() => {
     async function checkEligibility() {
       if (!survey || !miniAppFid || survey.status !== 'ACTIVE') return;
-      
+
       setEligibilityChecking(true);
       try {
         const response = await fetch(`/api/surveys/${surveyId}/eligibility`, {
@@ -103,7 +103,7 @@ export default function SurveyDetailPage() {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ fid: miniAppFid }),
         });
-        
+
         const data = await response.json();
         if (data.success) {
           setEligibilityResult(data.data);
@@ -114,7 +114,7 @@ export default function SurveyDetailPage() {
         setEligibilityChecking(false);
       }
     }
-    
+
     checkEligibility();
   }, [survey, miniAppFid, surveyId]);
 
@@ -156,7 +156,7 @@ export default function SurveyDetailPage() {
       if (data.success) {
         setSubmitted(true);
         setPendingAnswers(null);
-        
+
         // Get claim signature immediately after submit
         await fetchClaimSignature(payoutAddress);
       } else {
@@ -170,7 +170,7 @@ export default function SurveyDetailPage() {
       setIsSubmitting(false);
     }
   };
-  
+
   // Fetch claim signature from backend
   const fetchClaimSignature = async (walletAddress: string) => {
     setClaimLoading(true);
@@ -184,9 +184,9 @@ export default function SurveyDetailPage() {
           fid: miniAppFid || null,
         }),
       });
-      
+
       const data = await response.json();
-      
+
       if (data.success) {
         setClaimData(data.data);
       } else {
@@ -198,7 +198,7 @@ export default function SurveyDetailPage() {
       setClaimLoading(false);
     }
   };
-  
+
   // Handle successful claim transaction
   const handleClaimSuccess = (response: { transactionReceipts: Array<{ transactionHash: string }> }) => {
     const txHash = response.transactionReceipts[0]?.transactionHash;
@@ -206,7 +206,7 @@ export default function SurveyDetailPage() {
       setClaimed(true);
     }
   };
-  
+
   // Handle claim error
   const handleClaimError = (err: { message?: string }) => {
     setClaimError(err.message || 'Claim transaction failed');
@@ -232,7 +232,7 @@ export default function SurveyDetailPage() {
               onClick={() => router.push('/surveys')}
               className="px-6 py-2 bg-white/10 hover:bg-white/20 rounded-xl transition-colors text-white"
             >
-              Back to Studies
+              Back to Quests
             </button>
           </GlassCard>
         </div>
@@ -244,7 +244,7 @@ export default function SurveyDetailPage() {
 
   if (submitted) {
     const rewardAmount = claimData?.rewardAmount || (parseFloat(survey.poolAmount) / survey.targetResponses).toFixed(6);
-    
+
     // Already claimed - show success
     if (claimed) {
       return (
@@ -271,14 +271,14 @@ export default function SurveyDetailPage() {
                 onClick={() => router.push('/surveys')}
                 className="w-full py-3 bg-white/10 hover:bg-white/20 text-white rounded-xl font-medium transition-colors border border-white/10"
               >
-                Explore More Studies
+                Explore More Quests
               </button>
             </GlassCard>
           </div>
         </PageLayout>
       );
     }
-    
+
     return (
       <PageLayout>
         <div className="min-h-[70vh] flex items-center justify-center">
@@ -337,7 +337,7 @@ export default function SurveyDetailPage() {
                     <TransactionStatusAction />
                   </TransactionStatus>
                 </Transaction>
-                
+
                 <p className="text-[10px] text-gray-500">
                   ⚠️ Base Sepolia Testnet
                 </p>
@@ -368,13 +368,13 @@ export default function SurveyDetailPage() {
         <div className="min-h-[60vh] flex items-center justify-center">
           <GlassCard className="text-center p-8 max-w-md w-full">
             <Clock className="w-12 h-12 text-gray-500 mx-auto mb-4" />
-            <h1 className="text-xl font-bold text-white mb-2">Study Not Available</h1>
-            <p className="text-gray-400 mb-6">This study is currently {survey.status.toLowerCase()}.</p>
+            <h1 className="text-xl font-bold text-white mb-2">Quest Not Available</h1>
+            <p className="text-gray-400 mb-6">This quest is currently {survey.status.toLowerCase()}.</p>
             <button
               onClick={() => router.push('/surveys')}
               className="px-6 py-2 bg-primary text-black font-bold rounded-xl hover:bg-primary/90 transition-colors"
             >
-              Explore Active Studies
+              Explore Active Quests
             </button>
           </GlassCard>
         </div>
@@ -390,7 +390,7 @@ export default function SurveyDetailPage() {
         onClick={() => router.push('/surveys')}
         className="text-gray-400 hover:text-white mb-6 inline-flex items-center gap-2 hover:bg-white/5 py-1 px-3 rounded-lg transition-colors"
       >
-        <ArrowLeft className="w-4 h-4" /> Back to Studies
+        <ArrowLeft className="w-4 h-4" /> Back to Quests
       </button>
 
       <div className="mb-6">
@@ -414,7 +414,7 @@ export default function SurveyDetailPage() {
             <Users className="w-4 h-4 text-primary" />
             <h3 className="text-sm font-bold text-white">Eligibility Check</h3>
           </div>
-          
+
           {eligibilityChecking ? (
             <div className="flex items-center gap-2 text-gray-400">
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -433,13 +433,13 @@ export default function SurveyDetailPage() {
                   <span className="font-medium">Not Eligible</span>
                 </div>
               )}
-              
+
               {eligibilityResult.reason && !eligibilityResult.eligible && (
                 <p className="text-sm text-gray-400 mb-3 pl-7">
                   {eligibilityResult.reason}
                 </p>
               )}
-              
+
               {/* Show criteria requirements */}
               {eligibilityResult.criteria && Object.keys(eligibilityResult.criteria).length > 0 && (
                 <div className="mt-3 pt-3 border-t border-white/10">
@@ -509,13 +509,13 @@ export default function SurveyDetailPage() {
             <XCircle className="w-12 h-12 text-red-400 mx-auto mb-4" />
             <h3 className="text-lg font-bold text-white mb-2">Cannot Participate</h3>
             <p className="text-gray-400 mb-4">
-              {eligibilityResult.reason || 'You do not meet the eligibility requirements for this study.'}
+              {eligibilityResult.reason || 'You do not meet the eligibility requirements for this quest.'}
             </p>
             <button
               onClick={() => router.push('/surveys')}
               className="px-6 py-2 bg-white/10 hover:bg-white/20 text-white rounded-xl transition-colors"
             >
-              Explore Other Studies
+              Explore Other Quests
             </button>
           </div>
         ) : (

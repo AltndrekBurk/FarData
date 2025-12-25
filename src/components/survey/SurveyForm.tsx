@@ -98,12 +98,13 @@ export function SurveyForm({ survey, onSubmit, isSubmitting }: SurveyFormProps) 
         <button
           type="submit"
           disabled={!allQuestionsAnswered || isSubmitting}
-          className={`px-8 py-4 rounded-xl font-bold transition-all shadow-lg ${allQuestionsAnswered && !isSubmitting
+          className={`px-8 py-4 rounded-xl font-bold transition-all shadow-xl group relative overflow-hidden ${allQuestionsAnswered && !isSubmitting
             ? 'bg-gradient-to-r from-primary to-secondary text-white hover:shadow-primary/25 hover:scale-[1.02]'
             : 'bg-white/5 text-gray-500 cursor-not-allowed border border-white/5'
             }`}
         >
-          {isSubmitting ? 'Submitting...' : 'Submit & Connect Wallet'}
+          <div className="absolute inset-0 bg-white/20 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-700" />
+          {isSubmitting ? 'Verifying Answers...' : 'Complete Quest & Connect'}
         </button>
       </div>
     </form>

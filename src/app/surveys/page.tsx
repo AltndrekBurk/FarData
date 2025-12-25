@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Microscope, ArrowLeft } from 'lucide-react';
+import { Zap, ArrowLeft } from 'lucide-react';
 import { Survey } from '~/lib/db/schema';
 import { SurveyCard } from '~/components/survey/SurveyCard';
 import { PageLayout } from '~/components/ui/PageLayout';
@@ -25,7 +25,7 @@ export default function StudiesPage() {
           setError(data.error);
         }
       } catch (_err) {
-        setError('Failed to load studies');
+        setError('Failed to load quests');
       } finally {
         setLoading(false);
       }
@@ -66,8 +66,8 @@ export default function StudiesPage() {
     <PageLayout>
       <div className="flex items-center justify-between mb-8">
         <div>
-          <h1 className="text-3xl font-bold text-white mb-2">Explore Studies</h1>
-          <p className="text-gray-400">Participate in research & earn rewards</p>
+          <h1 className="text-3xl font-bold text-white mb-2">Explore Quests</h1>
+          <p className="text-gray-400">Join data missions & earn ETH rewards</p>
         </div>
         <Link
           href="/"
@@ -80,13 +80,13 @@ export default function StudiesPage() {
       {surveys.length === 0 ? (
         <GlassCard variant="default" className="text-center py-20 px-4">
           <div className="w-20 h-20 rounded-full bg-white/5 flex items-center justify-center mx-auto mb-6">
-            <Microscope className="w-10 h-10 text-primary/50" />
+            <Zap className="w-10 h-10 text-primary/50" />
           </div>
           <h2 className="text-xl font-medium text-white mb-2">
-            No Active Studies
+            No Active Quests
           </h2>
           <p className="text-gray-400">
-            Check back later for new research opportunities
+            Check back later for new data mission opportunities
           </p>
         </GlassCard>
       ) : (
