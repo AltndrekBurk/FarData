@@ -5,7 +5,7 @@ import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAccount, useConnect } from 'wagmi';
 import { coinbaseWallet } from 'wagmi/connectors';
-import { ArrowLeft, Users, CheckCircle, AlertCircle, BarChart as BarChartIcon } from 'lucide-react';
+import { ArrowLeft, Users, CheckCircle, AlertCircle, BarChart as BarChartIcon, Sparkles, Target, ShieldCheck, Network, Lock } from 'lucide-react';
 import { Survey, SurveyAnalytics, SurveyStatus } from '~/lib/db/schema';
 import { SurveyStats } from '~/components/dashboard/SurveyStats';
 import { QuestionStats } from '~/components/dashboard/QuestionStats';
@@ -318,23 +318,7 @@ export default function SurveyAnalyticsPage() {
                 )}
               </div>
 
-              <div className="mt-4 p-3 bg-accent/5 border border-accent/10 rounded-lg">
-                <p className="text-xs text-accent">
-                  📊 <strong>Phase 2:</strong> AI-powered confidence scores & advanced segmentation coming soon.
-                </p>
-              </div>
-            </GlassCard>
-          )}
-
-          <div>
-            <h2 className="text-xl font-bold text-white mb-4 flex items-center gap-2">
-              <BarChartIcon className="w-5 h-5 text-secondary" /> Question Results
-            </h2>
-            <QuestionStats
-              survey={survey}
-              questionStats={analytics.questionStats}
-            />
-          </div>
+            </div>
         </div>
       )}
 

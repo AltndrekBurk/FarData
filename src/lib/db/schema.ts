@@ -53,6 +53,11 @@ export const EligibilityCriteriaSchema = z.object({
   channelId: z.string().min(1).optional(), // Farcaster channel ID (e.g., "base", "farcaster")
   minChannelCasts: z.number().int().min(0).optional(), // Min casts in the channel
   mustBeChannelMember: z.boolean().optional(), // Must be a member/follower of the channel
+  
+  // Token balance criteria (via Neynar API - Base chain)
+  // Per docs.neynar.com: fetchUserBalance endpoint
+  minTokenBalance: z.string().optional(), // Minimum token amount (e.g., "0.1")
+  tokenSymbol: z.string().optional(), // Token symbol (e.g., "ETH", "USDC")
 });
 
 export type EligibilityCriteria = z.infer<typeof EligibilityCriteriaSchema>;

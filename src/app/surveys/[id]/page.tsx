@@ -4,12 +4,31 @@ import { useEffect, useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useAccount, useConnect } from 'wagmi';
 import { coinbaseWallet } from 'wagmi/connectors';
-import { ArrowLeft, Shield, CheckCircle, Clock, AlertCircle } from 'lucide-react';
+import { ArrowLeft, Shield, CheckCircle, Clock, AlertCircle, XCircle, Loader2, Users, Coins } from 'lucide-react';
 import { Survey, Answer } from '~/lib/db/schema';
 import { SurveyForm } from '~/components/survey/SurveyForm';
 import { useMiniAppContext } from '~/components/MiniAppReady';
 import { PageLayout } from '~/components/ui/PageLayout';
 import { GlassCard } from '~/components/ui/GlassCard';
+
+/**
+ * Eligibility check result from API
+ */
+interface EligibilityCheckResult {
+  eligible: boolean;
+  reason?: string;
+  criteria?: {
+    minFollowers?: number;
+    minAccountAgeDays?: number;
+    minCastCount?: number;
+    channelId?: string;
+    minChannelCasts?: number;
+    mustBeChannelMember?: boolean;
+    minTokenBalance?: string;
+    tokenSymbol?: string;
+  };
+  alreadyParticipated?: boolean;
+}
 
 export default function SurveyDetailPage() {
   const params = useParams();
@@ -28,6 +47,10 @@ export default function SurveyDetailPage() {
   const [pendingAnswers, setPendingAnswers] = useState<Answer[] | null>(null);
   const [submitted, setSubmitted] = useState(false);
   const [authStep, setAuthStep] = useState<'none' | 'wallet' | 'submitting'>('none');
+  
+  // Eligibility state
+  const [eligibilityChecking, setEligibilityChecking] = useState(false);
+  const [eligibilityResult, setEligibilityResult] = useState<EligibilityCheckResult | null>(null);
 
   useEffect(() => {
     async function fetchSurvey() {
@@ -48,6 +71,33 @@ export default function SurveyDetailPage() {
     }
     fetchSurvey();
   }, [surveyId]);
+
+  // Check eligibility when survey loads and user has FID
+  useEffect(() => {
+    async function checkEligibility() {
+      if (!survey || !miniAppFid || survey.status !== 'ACTIVE') return;
+      
+      setEligibilityChecking(true);
+      try {
+        const response = await fetch(`/api/surveys/${surveyId}/eligibility`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ fid: miniAppFid }),
+        });
+        
+        const data = await response.json();
+        if (data.success) {
+          setEligibilityResult(data.data);
+        }
+      } catch (err) {
+        console.error('Eligibility check failed:', err);
+      } finally {
+        setEligibilityChecking(false);
+      }
+    }
+    
+    checkEligibility();
+  }, [survey, miniAppFid, surveyId]);
 
   const handleFormSubmit = useCallback((answers: Answer[]) => {
     setPendingAnswers(answers);
@@ -212,6 +262,84 @@ export default function SurveyDetailPage() {
         </span>
       </div>
 
+      {/* Eligibility Status Card */}
+      {miniAppFid && (
+        <GlassCard className="mb-6 p-4">
+          <div className="flex items-center gap-2 mb-3">
+            <Users className="w-4 h-4 text-primary" />
+            <h3 className="text-sm font-bold text-white">Eligibility Check</h3>
+          </div>
+          
+          {eligibilityChecking ? (
+            <div className="flex items-center gap-2 text-gray-400">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span className="text-sm">Checking your eligibility...</span>
+            </div>
+          ) : eligibilityResult ? (
+            <div>
+              {eligibilityResult.eligible ? (
+                <div className="flex items-center gap-2 text-green-400 mb-2">
+                  <CheckCircle className="w-5 h-5" />
+                  <span className="font-medium">You are eligible!</span>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 text-red-400 mb-2">
+                  <XCircle className="w-5 h-5" />
+                  <span className="font-medium">Not Eligible</span>
+                </div>
+              )}
+              
+              {eligibilityResult.reason && !eligibilityResult.eligible && (
+                <p className="text-sm text-gray-400 mb-3 pl-7">
+                  {eligibilityResult.reason}
+                </p>
+              )}
+              
+              {/* Show criteria requirements */}
+              {eligibilityResult.criteria && Object.keys(eligibilityResult.criteria).length > 0 && (
+                <div className="mt-3 pt-3 border-t border-white/10">
+                  <p className="text-xs text-gray-500 mb-2">Requirements:</p>
+                  <div className="flex flex-wrap gap-2">
+                    {eligibilityResult.criteria.minFollowers !== undefined && (
+                      <span className="px-2 py-1 bg-white/5 border border-white/10 rounded text-xs text-gray-300">
+                        👥 {eligibilityResult.criteria.minFollowers}+ followers
+                      </span>
+                    )}
+                    {eligibilityResult.criteria.minAccountAgeDays !== undefined && (
+                      <span className="px-2 py-1 bg-white/5 border border-white/10 rounded text-xs text-gray-300">
+                        📅 {eligibilityResult.criteria.minAccountAgeDays}+ days old
+                      </span>
+                    )}
+                    {eligibilityResult.criteria.minCastCount !== undefined && (
+                      <span className="px-2 py-1 bg-white/5 border border-white/10 rounded text-xs text-gray-300">
+                        📝 {eligibilityResult.criteria.minCastCount}+ casts
+                      </span>
+                    )}
+                    {eligibilityResult.criteria.channelId && (
+                      <span className="px-2 py-1 bg-white/5 border border-white/10 rounded text-xs text-gray-300">
+                        📢 /{eligibilityResult.criteria.channelId}
+                        {eligibilityResult.criteria.mustBeChannelMember && ' member'}
+                        {eligibilityResult.criteria.minChannelCasts !== undefined && ` (${eligibilityResult.criteria.minChannelCasts}+ casts)`}
+                      </span>
+                    )}
+                    {eligibilityResult.criteria.minTokenBalance && eligibilityResult.criteria.tokenSymbol && (
+                      <span className="px-2 py-1 bg-accent/20 border border-accent/30 rounded text-xs text-accent flex items-center gap-1">
+                        <Coins className="w-3 h-3" />
+                        {eligibilityResult.criteria.minTokenBalance}+ {eligibilityResult.criteria.tokenSymbol}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <p className="text-sm text-gray-500">
+              Connect via Farcaster to check eligibility
+            </p>
+          )}
+        </GlassCard>
+      )}
+
       {/* Auth Step */}
       {authStep !== 'none' && (
         <GlassCard className="mb-6 p-4 flex items-center gap-3 animate-pulse">
@@ -230,11 +358,28 @@ export default function SurveyDetailPage() {
       )}
 
       <GlassCard variant="default" className="p-8">
-        <SurveyForm
-          survey={survey}
-          onSubmit={handleFormSubmit}
-          isSubmitting={isSubmitting || authStep !== 'none'}
-        />
+        {/* Show form only if eligible or eligibility not checked yet */}
+        {eligibilityResult && !eligibilityResult.eligible ? (
+          <div className="text-center py-8">
+            <XCircle className="w-12 h-12 text-red-400 mx-auto mb-4" />
+            <h3 className="text-lg font-bold text-white mb-2">Cannot Participate</h3>
+            <p className="text-gray-400 mb-4">
+              {eligibilityResult.reason || 'You do not meet the eligibility requirements for this study.'}
+            </p>
+            <button
+              onClick={() => router.push('/surveys')}
+              className="px-6 py-2 bg-white/10 hover:bg-white/20 text-white rounded-xl transition-colors"
+            >
+              Explore Other Studies
+            </button>
+          </div>
+        ) : (
+          <SurveyForm
+            survey={survey}
+            onSubmit={handleFormSubmit}
+            isSubmitting={isSubmitting || authStep !== 'none' || eligibilityChecking}
+          />
+        )}
       </GlassCard>
 
       <div className="mt-8 text-center">

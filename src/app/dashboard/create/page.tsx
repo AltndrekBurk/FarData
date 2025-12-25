@@ -23,6 +23,9 @@ interface EligibilityForm {
   channelId: string;
   minChannelCasts: string;
   mustBeChannelMember: boolean;
+  // Token balance criteria (via Neynar API)
+  minTokenBalance: string;
+  tokenSymbol: string;
 }
 
 export default function CreateSurveyPage() {
@@ -44,6 +47,8 @@ export default function CreateSurveyPage() {
     channelId: '',
     minChannelCasts: '',
     mustBeChannelMember: false,
+    minTokenBalance: '',
+    tokenSymbol: 'ETH',
   });
   const [showEligibility, setShowEligibility] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -109,6 +114,7 @@ export default function CreateSurveyPage() {
       const minAccountAgeDays = parseInt(eligibility.minAccountAgeDays);
       const minCastCount = parseInt(eligibility.minCastCount);
       const minChannelCasts = parseInt(eligibility.minChannelCasts);
+      const minTokenBalance = parseFloat(eligibility.minTokenBalance);
 
       if (minFollowers > 0) eligibilityData.minFollowers = minFollowers;
       if (minAccountAgeDays > 0) eligibilityData.minAccountAgeDays = minAccountAgeDays;
@@ -117,6 +123,11 @@ export default function CreateSurveyPage() {
         eligibilityData.channelId = eligibility.channelId.trim().replace(/^\//, '');
         if (minChannelCasts > 0) eligibilityData.minChannelCasts = minChannelCasts;
         if (eligibility.mustBeChannelMember) eligibilityData.mustBeChannelMember = true;
+      }
+      // Token balance criteria (via Neynar API)
+      if (minTokenBalance > 0 && eligibility.tokenSymbol) {
+        eligibilityData.minTokenBalance = eligibility.minTokenBalance;
+        eligibilityData.tokenSymbol = eligibility.tokenSymbol.toUpperCase();
       }
 
       const response = await fetch('/api/surveys', {
@@ -413,6 +424,54 @@ export default function CreateSurveyPage() {
                     </span>
                   </label>
                 </div>
+              </div>
+
+              {/* Token Balance Criteria */}
+              <div className="pt-4 border-t border-white/10">
+                <h3 className="text-sm font-medium text-white mb-3 flex items-center gap-2">
+                  💰 Token Balance <span className="text-[10px] text-gray-500 border border-white/10 px-1.5 py-0.5 rounded ml-2">Optional</span>
+                </h3>
+                <p className="text-xs text-gray-500 mb-3">
+                  Require participants to hold a minimum token balance on Base chain
+                </p>
+
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-medium text-gray-400 mb-1">
+                      Token Symbol
+                    </label>
+                    <select
+                      value={eligibility.tokenSymbol}
+                      onChange={(e) => setEligibility({ ...eligibility, tokenSymbol: e.target.value })}
+                      className="w-full px-3 py-2 bg-black/20 border border-white/10 rounded-lg text-white text-sm focus:border-primary/50 outline-none appearance-none cursor-pointer"
+                    >
+                      <option value="ETH">ETH</option>
+                      <option value="USDC">USDC</option>
+                      <option value="DEGEN">DEGEN</option>
+                      <option value="HIGHER">HIGHER</option>
+                      <option value="BUILD">BUILD</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-gray-400 mb-1">
+                      Min Balance
+                    </label>
+                    <input
+                      type="number"
+                      value={eligibility.minTokenBalance}
+                      onChange={(e) => setEligibility({ ...eligibility, minTokenBalance: e.target.value })}
+                      className="w-full px-3 py-2 bg-black/20 border border-white/10 rounded-lg text-white text-sm focus:border-primary/50 outline-none"
+                      placeholder="0.0"
+                      min="0"
+                      step="0.0001"
+                    />
+                  </div>
+                </div>
+
+                <p className="text-[10px] text-gray-500 mt-2">
+                  ℹ️ Balance checked via Neynar API on Base network
+                </p>
               </div>
             </div>
           )}

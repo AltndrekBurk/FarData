@@ -36,6 +36,11 @@ export interface EligibilityCriteria {
   channelId?: string;           // Farcaster channel ID (e.g., "base", "farcaster")
   minChannelCasts?: number;     // Min casts in the channel
   mustBeChannelMember?: boolean; // Must be a member/follower of the channel
+  
+  // Token balance criteria (via Neynar API - Base chain)
+  // Per docs.neynar.com: fetchUserBalance endpoint
+  minTokenBalance?: string;     // Minimum token amount (e.g., "0.1")
+  tokenSymbol?: string;         // Token symbol (e.g., "ETH", "USDC")
 }
 
 /**
@@ -71,6 +76,18 @@ interface TempChannelData {
 }
 
 /**
+ * Temporary token balance data for eligibility check
+ * This data exists in RAM only and must be deleted immediately
+ * 
+ * Per docs.neynar.com: fetchUserBalance endpoint on Base chain
+ */
+interface TempTokenBalanceData {
+  tokenSymbol: string;        // Token symbol (e.g., "ETH", "USDC")
+  balance: string;            // Balance in token units (e.g., "1.2345")
+  balanceInUsdc: string;      // Balance in USDC for reference
+}
+
+/**
  * Check if a user is eligible for a survey based on Farcaster profile.
  * 
  * CRITICAL: This function:
@@ -95,6 +112,7 @@ export async function checkEligibility(
   // Temporary profile data - RAM only
   let tempProfile: TempProfileData | null = null;
   let tempChannelData: TempChannelData | null = null;
+  let tempTokenData: TempTokenBalanceData[] | null = null;
   
   try {
     // Fetch profile from Neynar
@@ -164,6 +182,38 @@ export async function checkEligibility(
       }
     }
     
+    // Token balance checks (per docs.neynar.com: fetchUserBalance)
+    if (criteria.minTokenBalance && criteria.tokenSymbol) {
+      tempTokenData = await fetchUserTokenBalances(fid);
+      
+      if (!tempTokenData) {
+        return { eligible: false, reason: 'Failed to verify token balance' };
+      }
+      
+      // Find the specified token
+      const targetToken = tempTokenData.find(
+        t => t.tokenSymbol.toUpperCase() === criteria.tokenSymbol!.toUpperCase()
+      );
+      
+      if (!targetToken) {
+        return { 
+          eligible: false, 
+          reason: `No ${criteria.tokenSymbol} found in wallet` 
+        };
+      }
+      
+      // Check minimum balance
+      const requiredBalance = parseFloat(criteria.minTokenBalance);
+      const actualBalance = parseFloat(targetToken.balance);
+      
+      if (actualBalance < requiredBalance) {
+        return { 
+          eligible: false, 
+          reason: `Minimum ${criteria.minTokenBalance} ${criteria.tokenSymbol} required (you have ${targetToken.balance})` 
+        };
+      }
+    }
+    
     // All checks passed
     return { eligible: true };
     
@@ -172,6 +222,7 @@ export async function checkEligibility(
     // Per .cursorrules: "Immediate deletion is mandatory"
     tempProfile = null;
     tempChannelData = null;
+    tempTokenData = null;
     
     // Force garbage collection hint (not guaranteed but helps)
     if (global.gc) {
@@ -337,6 +388,90 @@ async function fetchChannelActivityForEligibility(
     
   } catch (error) {
     console.error('Error fetching channel activity:', error);
+    return null;
+  }
+}
+
+/**
+ * Fetch user token balances from Neynar API.
+ * 
+ * Per docs.neynar.com: fetchUserBalance endpoint
+ * Currently only 'base' network is supported.
+ * 
+ * ONLY fetches numeric balance data - no wallet addresses stored.
+ * 
+ * @param fid - Farcaster ID
+ * @returns Array of TempTokenBalanceData or null if not found
+ */
+async function fetchUserTokenBalances(fid: number): Promise<TempTokenBalanceData[] | null> {
+  const apiKey = process.env.NEYNAR_API_KEY;
+  
+  if (!apiKey) {
+    console.error('NEYNAR_API_KEY not configured');
+    throw new Error('Neynar API not configured');
+  }
+  
+  try {
+    // Fetch user balance from Neynar
+    // Per docs.neynar.com: networks currently only supports 'base'
+    const response = await fetch(
+      `https://api.neynar.com/v2/farcaster/user/balance?fid=${fid}&networks=base`,
+      {
+        headers: {
+          'accept': 'application/json',
+          'x-api-key': apiKey,
+        },
+      }
+    );
+    
+    if (!response.ok) {
+      console.error('Neynar Balance API error:', response.status);
+      return null;
+    }
+    
+    const data = await response.json();
+    
+    if (!data.user_balance || !data.user_balance.address_balances) {
+      return [];
+    }
+    
+    // Extract token balances from all verified addresses
+    // Per .cursorrules: "FORBIDDEN (even temporarily): wallet address"
+    // We only extract balance data, not addresses
+    const tokenBalances: TempTokenBalanceData[] = [];
+    
+    for (const addressBalance of data.user_balance.address_balances) {
+      if (!addressBalance.token_balances) continue;
+      
+      for (const tokenBalance of addressBalance.token_balances) {
+        // Check if this token already exists (aggregate from multiple addresses)
+        const existingToken = tokenBalances.find(
+          t => t.tokenSymbol.toUpperCase() === tokenBalance.token.symbol.toUpperCase()
+        );
+        
+        if (existingToken) {
+          // Add balances together
+          const currentBalance = parseFloat(existingToken.balance);
+          const additionalBalance = parseFloat(tokenBalance.balance.in_token);
+          existingToken.balance = (currentBalance + additionalBalance).toString();
+          
+          const currentUsdc = parseFloat(existingToken.balanceInUsdc);
+          const additionalUsdc = parseFloat(tokenBalance.balance.in_usdc || '0');
+          existingToken.balanceInUsdc = (currentUsdc + additionalUsdc).toString();
+        } else {
+          tokenBalances.push({
+            tokenSymbol: tokenBalance.token.symbol,
+            balance: tokenBalance.balance.in_token,
+            balanceInUsdc: tokenBalance.balance.in_usdc || '0',
+          });
+        }
+      }
+    }
+    
+    return tokenBalances;
+    
+  } catch (error) {
+    console.error('Error fetching Neynar user balance:', error);
     return null;
   }
 }
