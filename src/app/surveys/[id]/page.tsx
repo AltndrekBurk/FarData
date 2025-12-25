@@ -4,12 +4,21 @@ import { useEffect, useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useAccount, useConnect } from 'wagmi';
 import { coinbaseWallet } from 'wagmi/connectors';
-import { ArrowLeft, Shield, CheckCircle, Clock, AlertCircle, XCircle, Loader2, Users, Coins } from 'lucide-react';
+import { ArrowLeft, Shield, CheckCircle, Clock, AlertCircle, XCircle, Loader2, Users, Coins, Wallet, ExternalLink } from 'lucide-react';
 import { Survey, Answer } from '~/lib/db/schema';
 import { SurveyForm } from '~/components/survey/SurveyForm';
 import { useMiniAppContext } from '~/components/MiniAppReady';
 import { PageLayout } from '~/components/ui/PageLayout';
 import { GlassCard } from '~/components/ui/GlassCard';
+import {
+  Transaction,
+  TransactionButton,
+  TransactionStatus,
+  TransactionStatusLabel,
+  TransactionStatusAction,
+} from '@coinbase/onchainkit/transaction';
+import { baseSepolia } from 'viem/chains';
+import { getClaimRewardCalldata } from '~/lib/contracts/surveyPool';
 
 /**
  * Eligibility check result from API
@@ -51,6 +60,16 @@ export default function SurveyDetailPage() {
   // Eligibility state
   const [eligibilityChecking, setEligibilityChecking] = useState(false);
   const [eligibilityResult, setEligibilityResult] = useState<EligibilityCheckResult | null>(null);
+  
+  // Claim state
+  const [claimData, setClaimData] = useState<{
+    nonce: string;
+    signature: string;
+    rewardAmount: string;
+  } | null>(null);
+  const [claimLoading, setClaimLoading] = useState(false);
+  const [claimError, setClaimError] = useState<string | null>(null);
+  const [claimed, setClaimed] = useState(false);
 
   useEffect(() => {
     async function fetchSurvey() {
@@ -137,6 +156,9 @@ export default function SurveyDetailPage() {
       if (data.success) {
         setSubmitted(true);
         setPendingAnswers(null);
+        
+        // Get claim signature immediately after submit
+        await fetchClaimSignature(payoutAddress);
       } else {
         setError(data.error || 'Failed to submit response');
         setAuthStep('none');
@@ -147,6 +169,47 @@ export default function SurveyDetailPage() {
     } finally {
       setIsSubmitting(false);
     }
+  };
+  
+  // Fetch claim signature from backend
+  const fetchClaimSignature = async (walletAddress: string) => {
+    setClaimLoading(true);
+    setClaimError(null);
+    try {
+      const response = await fetch(`/api/surveys/${surveyId}/claim`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          walletAddress,
+          fid: miniAppFid || null,
+        }),
+      });
+      
+      const data = await response.json();
+      
+      if (data.success) {
+        setClaimData(data.data);
+      } else {
+        setClaimError(data.error || 'Failed to get claim signature');
+      }
+    } catch {
+      setClaimError('Failed to get claim signature');
+    } finally {
+      setClaimLoading(false);
+    }
+  };
+  
+  // Handle successful claim transaction
+  const handleClaimSuccess = (response: { transactionReceipts: Array<{ transactionHash: string }> }) => {
+    const txHash = response.transactionReceipts[0]?.transactionHash;
+    if (txHash) {
+      setClaimed(true);
+    }
+  };
+  
+  // Handle claim error
+  const handleClaimError = (err: { message?: string }) => {
+    setClaimError(err.message || 'Claim transaction failed');
   };
 
   if (loading) {
@@ -180,7 +243,42 @@ export default function SurveyDetailPage() {
   if (!survey) return null;
 
   if (submitted) {
-    const rewardAmount = (parseFloat(survey.poolAmount) / survey.targetResponses).toFixed(6);
+    const rewardAmount = claimData?.rewardAmount || (parseFloat(survey.poolAmount) / survey.targetResponses).toFixed(6);
+    
+    // Already claimed - show success
+    if (claimed) {
+      return (
+        <PageLayout>
+          <div className="min-h-[70vh] flex items-center justify-center">
+            <GlassCard variant="glow" className="max-w-md w-full text-center p-8 relative overflow-hidden">
+              <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-green-400 to-emerald-500" />
+              <div className="w-20 h-20 rounded-full bg-gradient-to-br from-green-400 to-emerald-600 flex items-center justify-center mx-auto mb-6 shadow-lg shadow-green-500/20">
+                <Coins className="w-10 h-10 text-white" />
+              </div>
+
+              <h1 className="text-2xl font-bold text-white mb-2">Reward Claimed! 🎉</h1>
+              <p className="text-gray-300 mb-6">
+                You received <span className="font-bold text-green-400">{rewardAmount} ETH</span>
+              </p>
+
+              <div className="bg-green-500/10 p-4 rounded-xl border border-green-500/20 mb-6">
+                <p className="text-sm text-green-400">
+                  Transaction confirmed on Base Sepolia
+                </p>
+              </div>
+
+              <button
+                onClick={() => router.push('/surveys')}
+                className="w-full py-3 bg-white/10 hover:bg-white/20 text-white rounded-xl font-medium transition-colors border border-white/10"
+              >
+                Explore More Studies
+              </button>
+            </GlassCard>
+          </div>
+        </PageLayout>
+      );
+    }
+    
     return (
       <PageLayout>
         <div className="min-h-[70vh] flex items-center justify-center">
@@ -191,8 +289,8 @@ export default function SurveyDetailPage() {
             </div>
 
             <h1 className="text-2xl font-bold text-white mb-2">Response Submitted!</h1>
-            <p className="text-gray-300 mb-6">
-              Your reward of <span className="font-bold text-primary">{rewardAmount} {survey.poolToken}</span> has been queued.
+            <p className="text-gray-300 mb-4">
+              Claim your reward of <span className="font-bold text-primary">{rewardAmount} ETH</span>
             </p>
 
             <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-6 text-left">
@@ -204,11 +302,58 @@ export default function SurveyDetailPage() {
               </div>
             </div>
 
+            {/* Claim Section */}
+            {claimLoading ? (
+              <div className="flex items-center justify-center gap-2 py-4 text-gray-400">
+                <Loader2 className="w-5 h-5 animate-spin" />
+                <span>Preparing claim...</span>
+              </div>
+            ) : claimError ? (
+              <div className="mb-4">
+                <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-red-300 text-sm mb-3">
+                  {claimError}
+                </div>
+                <button
+                  onClick={() => address && fetchClaimSignature(address)}
+                  className="w-full py-3 bg-white/10 hover:bg-white/20 text-white rounded-xl font-medium transition-colors border border-white/10"
+                >
+                  Retry
+                </button>
+              </div>
+            ) : claimData ? (
+              <div className="space-y-4">
+                <Transaction
+                  chainId={baseSepolia.id}
+                  calls={[getClaimRewardCalldata(surveyId, claimData.nonce as `0x${string}`, claimData.signature as `0x${string}`)]}
+                  onSuccess={handleClaimSuccess}
+                  onError={handleClaimError}
+                >
+                  <TransactionButton
+                    text={`Claim ${rewardAmount} ETH`}
+                    className="w-full bg-gradient-to-r from-green-500 to-emerald-600 text-white py-3 rounded-xl font-bold hover:shadow-lg hover:shadow-green-500/25 transition-all"
+                  />
+                  <TransactionStatus>
+                    <TransactionStatusLabel />
+                    <TransactionStatusAction />
+                  </TransactionStatus>
+                </Transaction>
+                
+                <p className="text-[10px] text-gray-500">
+                  ⚠️ Base Sepolia Testnet
+                </p>
+              </div>
+            ) : (
+              <div className="flex items-center justify-center gap-2 py-4 text-gray-500">
+                <Wallet className="w-5 h-5" />
+                <span>Connect wallet to claim</span>
+              </div>
+            )}
+
             <button
               onClick={() => router.push('/surveys')}
-              className="w-full py-3 bg-white/10 hover:bg-white/20 text-white rounded-xl font-medium transition-colors border border-white/10"
+              className="w-full py-3 mt-4 bg-white/5 hover:bg-white/10 text-gray-400 rounded-xl font-medium transition-colors border border-white/5 text-sm"
             >
-              Explore More Studies
+              Claim Later
             </button>
           </GlassCard>
         </div>

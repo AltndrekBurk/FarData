@@ -10,17 +10,8 @@ import {
   TransactionStatusLabel,
   TransactionStatusAction,
 } from '@coinbase/onchainkit/transaction';
-import { parseEther } from 'viem';
 import { baseSepolia } from 'wagmi/chains';
-
-/**
- * Pool contract address on Base Sepolia testnet
- * This is a placeholder - replace with actual escrow contract
- * 
- * For testing: Using a burn address to simulate funding
- * In production: Deploy actual escrow contract
- */
-const POOL_ADDRESS = '0x000000000000000000000000000000000000dEaD' as const;
+import { getCreatePoolCalldata, SURVEY_POOL_ADDRESS } from '~/lib/contracts/surveyPool';
 
 interface FundPoolProps {
   survey: Survey;
@@ -31,20 +22,23 @@ interface FundPoolProps {
  * Pool funding component using OnchainKit Transaction.
  * Company uses this to fund the survey pool on Base Sepolia testnet.
  * 
+ * Calls SurveyPool.createPool() to:
+ * 1. Create a pool mapping for this survey
+ * 2. Deposit ETH for participant rewards
+ * 
  * NOTE: Currently using Base Sepolia for testing
  */
 export function FundPool({ survey, onFunded }: FundPoolProps) {
   const [error, setError] = useState<string | null>(null);
 
-  // Simple ETH transfer to pool address
-  // TODO: Replace with actual escrow contract call
-  const calls = [
-    {
-      to: POOL_ADDRESS,
-      value: parseEther(survey.poolAmount),
-      data: '0x' as const,
-    },
-  ];
+  // Create pool call - deposits ETH and creates survey mapping
+  const poolCalldata = getCreatePoolCalldata(
+    survey.id,
+    survey.targetResponses,
+    survey.poolAmount
+  );
+  
+  const calls = [poolCalldata];
 
   const handleSuccess = (response: { transactionReceipts: Array<{ transactionHash: string }> }) => {
     const txHash = response.transactionReceipts[0]?.transactionHash;
@@ -105,8 +99,16 @@ export function FundPool({ survey, onFunded }: FundPoolProps) {
       </Transaction>
 
       <p className="mt-4 text-xs text-gray-500 text-center">
-        Funds will be used to reward survey participants
+        Funds will be deposited to the SurveyPool contract
       </p>
+      
+      {/* Contract info */}
+      <div className="mt-3 p-3 bg-white/5 border border-white/10 rounded-lg">
+        <p className="text-[10px] text-gray-500 mb-1">Contract Address:</p>
+        <p className="text-[10px] text-gray-400 font-mono break-all">
+          {SURVEY_POOL_ADDRESS}
+        </p>
+      </div>
       
       {/* Testnet indicator */}
       <div className="mt-3 px-3 py-1.5 bg-yellow-500/10 border border-yellow-500/20 rounded-lg text-center">
