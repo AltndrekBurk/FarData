@@ -127,31 +127,58 @@ export function SurveyForm({ survey, onSubmit, isSubmitting }: SurveyFormProps) 
 
   if (showCompletion) {
     return (
-      <div className="flex flex-col items-center justify-center py-12 text-center space-y-8 animate-in fade-in duration-700">
-        <GlassCard className="p-12 max-w-md w-full border-primary/20 bg-primary/5 relative overflow-hidden group">
+      <motion.div 
+        initial={{ opacity: 0, scale: 0.95, y: 20 }}
+        animate={{ opacity: 1, scale: 1, y: 0 }}
+        transition={{ duration: 0.5, ease: "easeOut" }}
+        className="flex flex-col items-center justify-center py-8 sm:py-12 text-center space-y-6 sm:space-y-8 px-4"
+      >
+        <GlassCard className="p-6 sm:p-12 max-w-md w-full border-primary/20 bg-primary/5 relative overflow-hidden group">
           <div className="absolute inset-0 bg-gradient-to-tr from-primary/10 via-purple-500/5 to-transparent opacity-50" />
 
           <div className="relative z-10 flex flex-col items-center">
-            <div className="w-24 h-24 rounded-full bg-gradient-to-tr from-primary to-secondary p-[2px] mb-6 shadow-[0_0_30px_rgba(0,240,255,0.3)] animate-pulse">
+            <motion.div 
+              initial={{ scale: 0 }}
+              animate={{ scale: 1 }}
+              transition={{ delay: 0.2, type: "spring", stiffness: 200, damping: 15 }}
+              className="w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-gradient-to-tr from-primary to-secondary p-[2px] mb-4 sm:mb-6 shadow-[0_0_30px_rgba(0,240,255,0.3)] animate-pulse"
+            >
               <div className="w-full h-full rounded-full bg-black flex items-center justify-center">
-                <Sparkles className="w-10 h-10 text-primary" />
+                <Sparkles className="w-8 h-8 sm:w-10 sm:h-10 text-primary" />
               </div>
-            </div>
+            </motion.div>
 
-            <h2 className="text-3xl font-bold text-white mb-2">Quest Complete!</h2>
-            <p className="text-gray-400 mb-8">You&apos;re ready to mint your proof of participation.</p>
+            <motion.h2 
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.3 }}
+              className="text-2xl sm:text-3xl font-bold text-white mb-2"
+            >
+              Quest Complete!
+            </motion.h2>
+            <motion.p 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.4 }}
+              className="text-sm sm:text-base text-gray-400 mb-6 sm:mb-8 px-2"
+            >
+              You&apos;re ready to mint your proof of participation.
+            </motion.p>
 
-            <button
+            <motion.button
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.5 }}
               onClick={handleSubmit}
               disabled={isSubmitting}
-              className="w-full py-4 rounded-xl font-bold text-white bg-gradient-to-r from-primary to-secondary shadow-lg hover:shadow-primary/25 hover:scale-[1.02] active:scale-[0.98] transition-all relative overflow-hidden group/btn"
+              className="w-full py-3 sm:py-4 rounded-xl font-bold text-white bg-gradient-to-r from-primary to-secondary shadow-lg hover:shadow-primary/25 hover:scale-[1.02] active:scale-[0.98] transition-all relative overflow-hidden group/btn"
             >
               <span className="relative z-10 flex items-center justify-center gap-2">
                 {isSubmitting ? 'Minting...' : 'Claim Reward'}
                 {!isSubmitting && <ChevronRight className="w-5 h-5 group-hover/btn:translate-x-1 transition-transform" />}
               </span>
               <div className="absolute inset-0 bg-white/20 translate-x-[-100%] group-hover/btn:translate-x-[100%] transition-transform duration-700" />
-            </button>
+            </motion.button>
           </div>
         </GlassCard>
 
@@ -161,7 +188,7 @@ export function SurveyForm({ survey, onSubmit, isSubmitting }: SurveyFormProps) 
         >
           Review my answers
         </button>
-      </div>
+      </motion.div>
     );
   }
 
@@ -171,17 +198,17 @@ export function SurveyForm({ survey, onSubmit, isSubmitting }: SurveyFormProps) 
   }
 
   return (
-    <div className="w-full max-w-2xl mx-auto">
+    <div className="w-full max-w-2xl mx-auto px-4 sm:px-0">
       {/* Progress Header */}
-      <div className="mb-8 space-y-4">
-        <div className="flex justify-between items-end">
-          <div>
-            <h2 className="text-sm font-medium text-primary mb-1">Quest Progress</h2>
-            <p className="text-2xl font-bold text-white">
-              Step {currentIndex + 1} <span className="text-gray-500 text-lg font-normal">/ {survey.questions.length}</span>
+      <div className="mb-6 sm:mb-8 space-y-3 sm:space-y-4">
+        <div className="flex justify-between items-end gap-4">
+          <div className="min-w-0">
+            <h2 className="text-xs sm:text-sm font-medium text-primary mb-1">Quest Progress</h2>
+            <p className="text-xl sm:text-2xl font-bold text-white">
+              Step {currentIndex + 1} <span className="text-gray-500 text-base sm:text-lg font-normal">/ {survey.questions.length}</span>
             </p>
           </div>
-          <div className="text-right">
+          <div className="text-right flex-shrink-0">
             <span className="text-xs font-mono text-gray-400">{Math.round(progress)}% XP</span>
           </div>
         </div>
@@ -197,7 +224,7 @@ export function SurveyForm({ survey, onSubmit, isSubmitting }: SurveyFormProps) 
       </div>
 
       {/* Question Card Container */}
-      <div className="relative min-h-[400px]">
+      <div className="relative min-h-[350px] sm:min-h-[400px]">
         <AnimatePresence initial={false} custom={direction} mode="wait">
           <motion.div
             key={currentIndex}
@@ -208,30 +235,31 @@ export function SurveyForm({ survey, onSubmit, isSubmitting }: SurveyFormProps) 
             exit="exit"
             transition={{
               x: { type: "spring", stiffness: 300, damping: 30 },
-              opacity: { duration: 0.2 }
+              opacity: { duration: 0.3 },
+              scale: { duration: 0.3 }
             }}
             className="w-full"
           >
-            <GlassCard className="p-8 border-white/10 relative overflow-hidden">
+            <GlassCard className="p-5 sm:p-8 border-white/10 relative overflow-hidden">
               {/* Background Pattern */}
-              <div className="absolute top-0 right-0 p-32 bg-primary/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 pointer-events-none" />
+              <div className="absolute top-0 right-0 w-48 h-48 sm:w-64 sm:h-64 bg-primary/5 rounded-full blur-3xl -translate-y-1/2 translate-x-1/2 pointer-events-none" />
 
-              <h3 className="text-2xl font-medium text-white mb-8 relative z-10 leading-relaxed">
+              <h3 className="text-lg sm:text-2xl font-medium text-white mb-6 sm:mb-8 relative z-10 leading-relaxed break-words">
                 {currentQuestion.text}
               </h3>
 
-              <div className="space-y-3 relative z-10">
+              <div className="space-y-2.5 sm:space-y-3 relative z-10">
                 {currentQuestion.options.map((option) => (
                   <button
                     key={option.id}
                     onClick={() => handleOptionSelect(currentQuestion.id, option.id)}
-                    className={`w-full text-left group relative p-4 rounded-xl border transition-all duration-300 ${answers[currentQuestion.id] === option.id
+                    className={`w-full text-left group relative p-3.5 sm:p-4 rounded-xl border transition-all duration-300 ${answers[currentQuestion.id] === option.id
                       ? 'border-primary bg-primary/10 shadow-[0_0_15px_rgba(0,240,255,0.15)]'
                       : 'border-white/5 bg-white/5 hover:bg-white/10 hover:border-white/20'
                       }`}
                   >
-                    <div className="flex items-start gap-4">
-                      <div className={`mt-1 shrink-0 w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors ${answers[currentQuestion.id] === option.id
+                    <div className="flex items-start gap-3 sm:gap-4">
+                      <div className={`mt-0.5 sm:mt-1 shrink-0 w-5 h-5 sm:w-6 sm:h-6 rounded-full border-2 flex items-center justify-center transition-colors ${answers[currentQuestion.id] === option.id
                         ? 'border-primary bg-primary'
                         : 'border-gray-500 group-hover:border-gray-300'
                         }`}>
@@ -239,11 +267,12 @@ export function SurveyForm({ survey, onSubmit, isSubmitting }: SurveyFormProps) 
                           <motion.div
                             initial={{ scale: 0 }}
                             animate={{ scale: 1 }}
-                            className="w-2.5 h-2.5 bg-black rounded-full"
+                            transition={{ type: "spring", stiffness: 500, damping: 25 }}
+                            className="w-2 h-2 sm:w-2.5 sm:h-2.5 bg-black rounded-full"
                           />
                         )}
                       </div>
-                      <span className={`text-lg font-medium transition-colors break-words leading-snug ${answers[currentQuestion.id] === option.id ? 'text-white' : 'text-gray-300 group-hover:text-white'
+                      <span className={`flex-1 text-base sm:text-lg font-medium transition-colors break-words leading-snug ${answers[currentQuestion.id] === option.id ? 'text-white' : 'text-gray-300 group-hover:text-white'
                         }`}>
                         {option.text}
                       </span>
@@ -262,29 +291,31 @@ export function SurveyForm({ survey, onSubmit, isSubmitting }: SurveyFormProps) 
       </div>
 
       {/* Navigation */}
-      <div className="mt-8 flex justify-between items-center">
+      <div className="mt-6 sm:mt-8 flex justify-between items-center gap-3">
         <button
           onClick={handlePrevious}
           disabled={currentIndex === 0}
-          className={`flex items-center gap-2 px-6 py-3 rounded-lg font-medium transition-all ${currentIndex === 0
+          className={`flex items-center gap-1.5 sm:gap-2 px-4 sm:px-6 py-2.5 sm:py-3 rounded-lg font-medium transition-all text-sm sm:text-base ${currentIndex === 0
             ? 'text-gray-600 cursor-not-allowed'
             : 'text-gray-400 hover:text-white hover:bg-white/5'
             }`}
         >
-          <ChevronLeft className="w-5 h-5" />
-          Previous
+          <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5" />
+          <span className="hidden sm:inline">Previous</span>
+          <span className="sm:hidden">Back</span>
         </button>
 
         <button
           onClick={handleNext}
           disabled={!isAnswered}
-          className={`flex items-center gap-2 px-8 py-3 rounded-xl font-bold transition-all shadow-lg ${isAnswered
+          className={`flex items-center gap-1.5 sm:gap-2 px-6 sm:px-8 py-2.5 sm:py-3 rounded-xl font-bold transition-all shadow-lg text-sm sm:text-base ${isAnswered
             ? 'bg-white text-black hover:scale-105 hover:shadow-white/20'
             : 'bg-white/10 text-gray-500 cursor-not-allowed'
             }`}
         >
-          {isLastQuestion ? 'Finish Quest' : 'Next Step'}
-          {isLastQuestion ? <Sparkles className="w-5 h-5" /> : <ChevronRight className="w-5 h-5" />}
+          <span className="hidden sm:inline">{isLastQuestion ? 'Finish Quest' : 'Next Step'}</span>
+          <span className="sm:hidden">{isLastQuestion ? 'Finish' : 'Next'}</span>
+          {isLastQuestion ? <Sparkles className="w-4 h-4 sm:w-5 sm:h-5" /> : <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5" />}
         </button>
       </div>
     </div>

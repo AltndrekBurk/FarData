@@ -140,20 +140,40 @@ body {
   animation-iteration-count: infinite;
 }
 
+/* Flying Tweets Animation - Smooth horizontal flight across screen */
 @keyframes float-horizontal {
   0% {
-    transform: translateX(0) translateY(0);
+    transform: translateX(-220px) translateY(0px) scale(var(--scale, 1)) rotateY(var(--rotate, 0deg));
+    opacity: 0;
+  }
+  
+  5% {
+    opacity: var(--opacity, 0.3);
+  }
+
+  25% {
+    transform: translateX(25vw) translateY(-8px) scale(var(--scale, 1)) rotateY(var(--rotate, 0deg));
   }
 
   50% {
-    transform: translateX(20px) translateY(-10px);
+    transform: translateX(50vw) translateY(0px) scale(var(--scale, 1)) rotateY(var(--rotate, 0deg));
+  }
+
+  75% {
+    transform: translateX(75vw) translateY(-5px) scale(var(--scale, 1)) rotateY(var(--rotate, 0deg));
+  }
+
+  95% {
+    opacity: var(--opacity, 0.3);
   }
 
   100% {
-    transform: translateX(0) translateY(0);
+    transform: translateX(calc(100vw + 220px)) translateY(0px) scale(var(--scale, 1)) rotateY(var(--rotate, 0deg));
+    opacity: 0;
   }
 }
 
 .animate-float-horizontal {
-  animation: float-horizontal 10s ease-in-out infinite;
+  animation: float-horizontal 30s linear infinite;
+  will-change: transform, opacity;
 }

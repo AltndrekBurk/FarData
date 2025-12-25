@@ -17,33 +17,50 @@ export function DataBackground() {
                 }}
             />
 
-            {/* Flying Tweets / Message Cards Effect */}
-            <div className="absolute inset-0 overflow-hidden pointer-events-none perspective-[1000px]">
-                {Array.from({ length: 8 }).map((_, i) => {
-                    // Random properties for each floating card
-                    const randomTop = Math.random() * 80 + 10; // 10% to 90%
-                    const duration = 15 + Math.random() * 20; // 15s to 35s
-                    const delay = Math.random() * -20; // Start at different times (negative to pre-warm)
-                    const scale = 0.5 + Math.random() * 0.5; // 0.5 to 1.0 size
+            {/* Flying Tweets / Message Cards Effect - Enhanced with depth and variation */}
+            <div className="absolute inset-0 overflow-hidden pointer-events-none">
+                {Array.from({ length: 12 }).map((_, i) => {
+                    // Random properties for each floating card with more variety
+                    const randomTop = Math.random() * 85 + 5; // 5% to 90%
+                    const duration = 20 + Math.random() * 25; // 20s to 45s for smoother movement
+                    const delay = Math.random() * -30; // Staggered start times
+                    const scale = 0.6 + Math.random() * 0.5; // 0.6 to 1.1 size variation
+                    const blur = Math.random() > 0.5 ? 'backdrop-blur-sm' : 'backdrop-blur-md';
+                    const hasThreeLines = Math.random() > 0.6; // Some cards have 3 lines
 
                     return (
                         <div
                             key={`tweet-${i}`}
-                            className="absolute left-[-200px] w-48 h-16 bg-white/5 border border-white/10 rounded-xl p-3 flex gap-3 backdrop-blur-sm shadow-xl animate-float-horizontal"
+                            className={`absolute left-[-220px] w-52 bg-white/[0.03] border border-white/[0.08] rounded-2xl p-4 flex gap-3 ${blur} shadow-2xl shadow-primary/5 animate-float-horizontal hover:bg-white/[0.05] transition-all duration-700`}
                             style={{
                                 top: `${randomTop}%`,
-                                animationDuration: `${10 + Math.random() * 15}s`,
+                                animationDuration: `${duration}s`,
                                 animationDelay: `${delay}s`,
-                                transform: `scale(${scale})`,
-                                opacity: 0.2 + Math.random() * 0.3, // Increased visibility
+                                transform: `scale(${scale}) rotateY(${Math.random() * 8 - 4}deg)`,
+                                opacity: 0.15 + Math.random() * 0.35,
+                                height: hasThreeLines ? '5rem' : '4.5rem',
                             }}
                         >
-                            {/* Avatar placeholder */}
-                            <div className="w-8 h-8 rounded-full bg-white/10 flex-shrink-0" />
-                            {/* Tweet lines placeholders */}
+                            {/* Avatar placeholder with gradient */}
+                            <div 
+                                className="w-9 h-9 rounded-full flex-shrink-0 bg-gradient-to-br from-primary/20 to-secondary/20 border border-white/10"
+                                style={{
+                                    background: `linear-gradient(135deg, rgba(0,240,255,${0.1 + Math.random() * 0.15}) 0%, rgba(138,43,226,${0.1 + Math.random() * 0.15}) 100%)`
+                                }}
+                            />
+                            {/* Tweet lines placeholders with varied widths */}
                             <div className="flex-1 space-y-2 py-1">
-                                <div className="w-20 h-2 bg-white/10 rounded" />
-                                <div className="w-full h-2 bg-white/10 rounded" />
+                                <div 
+                                    className="h-2 bg-gradient-to-r from-white/15 to-white/5 rounded-full"
+                                    style={{ width: `${60 + Math.random() * 30}%` }}
+                                />
+                                <div className="w-full h-2 bg-gradient-to-r from-white/15 to-white/5 rounded-full" />
+                                {hasThreeLines && (
+                                    <div 
+                                        className="h-2 bg-gradient-to-r from-white/10 to-transparent rounded-full"
+                                        style={{ width: `${40 + Math.random() * 40}%` }}
+                                    />
+                                )}
                             </div>
                         </div>
                     );
