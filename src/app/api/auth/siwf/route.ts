@@ -85,6 +85,39 @@ function parseSiweMessage(message: string): { domain?: string; nonce?: string; u
   return { domain, nonce, uri };
 }
 
+function getAllowedHosts(): string[] {
+  const hosts = new Set<string>();
+
+  const raw = process.env.APP_ALLOWED_HOSTS;
+  if (raw) {
+    for (const h of raw.split(',').map(s => s.trim()).filter(Boolean)) {
+      hosts.add(h);
+    }
+  }
+
+  const addFromUrlish = (value?: string) => {
+    if (!value) return;
+    try {
+      const url = value.startsWith('http') ? value : `https://${value}`;
+      hosts.add(new URL(url).hostname);
+    } catch {
+      // ignore invalid
+    }
+  };
+
+  // Common Vercel / Next envs
+  addFromUrlish(process.env.NEXTAUTH_URL);
+  addFromUrlish(process.env.NEXT_PUBLIC_APP_URL);
+  addFromUrlish(process.env.VERCEL_URL);
+
+  return [...hosts];
+}
+
+function isHostAllowed(requestedHost: string, allowedHosts: string[]): boolean {
+  if (allowedHosts.length === 0) return true; // fail-open to avoid breaking deployments
+  return allowedHosts.some(h => requestedHost === h || requestedHost.endsWith(`.${h}`));
+}
+
 /**
  * POST /api/auth/siwf
  * 
@@ -128,11 +161,14 @@ export async function POST(
     const parsed = parseSiweMessage(message);
     
     // Domain binding check per docs/llms-full.txt
-    if (parsed.domain && !parsed.domain.includes('fardata.vercel.app')) {
+    if (parsed.domain) {
+      const allowedHosts = getAllowedHosts();
+      if (!isHostAllowed(parsed.domain, allowedHosts)) {
       return NextResponse.json(
         { success: false, error: 'Invalid domain in SIWE message' },
         { status: 400 }
       );
+      }
     }
     
     // Verify nonce matches

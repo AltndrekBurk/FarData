@@ -16,10 +16,8 @@ import { NextRequest, NextResponse } from 'next/server';
  */
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json();
-    
-    // Log webhook for debugging (remove in production)
-    console.log('Webhook received:', JSON.stringify(body, null, 2));
+    // Read payload (do not log raw body; may include identity/metadata)
+    await request.json();
     
     // Acknowledge webhook
     return NextResponse.json({ success: true });

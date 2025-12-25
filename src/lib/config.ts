@@ -45,7 +45,8 @@ export const FEATURES = {
    * Phase 1: ENABLED - Check followerCount, accountAge, castCount
    * Profile data is RAM-only, never stored
    */
-  NEYNAR_ELIGIBILITY: true,
+  // Enabled only when NEYNAR_API_KEY is configured (prevents runtime 500s on Vercel)
+  NEYNAR_ELIGIBILITY: !!process.env.NEYNAR_API_KEY,
   
   // =====================
   // PHASE 2+ - Disabled

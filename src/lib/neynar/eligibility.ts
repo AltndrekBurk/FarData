@@ -20,6 +20,16 @@
 
 import { requireNeynarEligibility } from '~/lib/config';
 
+function buildNeynarHeaders(apiKey: string): Record<string, string> {
+  // Neynar examples differ between `api_key` and `x-api-key` depending on endpoint/version.
+  // Sending both keeps the integration resilient without exposing the key to clients.
+  return {
+    accept: 'application/json',
+    api_key: apiKey,
+    'x-api-key': apiKey,
+  };
+}
+
 /**
  * Eligibility criteria defined by survey creator
  * 
@@ -257,10 +267,7 @@ async function fetchProfileForEligibility(fid: number): Promise<TempProfileData 
     const response = await fetch(
       `https://api.neynar.com/v2/farcaster/user/bulk?fids=${fid}`,
       {
-        headers: {
-          'accept': 'application/json',
-          'api_key': apiKey,
-        },
+        headers: buildNeynarHeaders(apiKey),
       }
     );
     
@@ -325,10 +332,7 @@ async function fetchChannelActivityForEligibility(
     const membershipResponse = await fetch(
       `https://api.neynar.com/v2/farcaster/channel/member/list?channel_id=${channelId}&fid=${fid}&limit=1`,
       {
-        headers: {
-          'accept': 'application/json',
-          'api_key': apiKey,
-        },
+        headers: buildNeynarHeaders(apiKey),
       }
     );
     
@@ -344,10 +348,7 @@ async function fetchChannelActivityForEligibility(
     const castsResponse = await fetch(
       `https://api.neynar.com/v2/farcaster/feed/channels?channel_ids=${channelId}&fid=${fid}&limit=100&with_replies=false`,
       {
-        headers: {
-          'accept': 'application/json',
-          'api_key': apiKey,
-        },
+        headers: buildNeynarHeaders(apiKey),
       }
     );
     
@@ -367,10 +368,7 @@ async function fetchChannelActivityForEligibility(
       const userCastsResponse = await fetch(
         `https://api.neynar.com/v2/farcaster/feed/user/casts?fid=${fid}&channel_id=${channelId}&limit=100`,
         {
-          headers: {
-            'accept': 'application/json',
-            'api_key': apiKey,
-          },
+          headers: buildNeynarHeaders(apiKey),
         }
       );
       
@@ -417,10 +415,7 @@ async function fetchUserTokenBalances(fid: number): Promise<TempTokenBalanceData
     const response = await fetch(
       `https://api.neynar.com/v2/farcaster/user/balance?fid=${fid}&networks=base`,
       {
-        headers: {
-          'accept': 'application/json',
-          'x-api-key': apiKey,
-        },
+        headers: buildNeynarHeaders(apiKey),
       }
     );
     
