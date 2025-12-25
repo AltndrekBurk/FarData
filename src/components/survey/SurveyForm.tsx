@@ -230,8 +230,8 @@ export function SurveyForm({ survey, onSubmit, isSubmitting }: SurveyFormProps) 
                       : 'border-white/5 bg-white/5 hover:bg-white/10 hover:border-white/20'
                       }`}
                   >
-                    <div className="flex items-center gap-4">
-                      <div className={`w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors ${answers[currentQuestion.id] === option.id
+                    <div className="flex items-start gap-4">
+                      <div className={`mt-1 shrink-0 w-6 h-6 rounded-full border-2 flex items-center justify-center transition-colors ${answers[currentQuestion.id] === option.id
                         ? 'border-primary bg-primary'
                         : 'border-gray-500 group-hover:border-gray-300'
                         }`}>
@@ -243,7 +243,7 @@ export function SurveyForm({ survey, onSubmit, isSubmitting }: SurveyFormProps) 
                           />
                         )}
                       </div>
-                      <span className={`text-lg font-medium transition-colors ${answers[currentQuestion.id] === option.id ? 'text-white' : 'text-gray-300 group-hover:text-white'
+                      <span className={`text-lg font-medium transition-colors break-words leading-snug ${answers[currentQuestion.id] === option.id ? 'text-white' : 'text-gray-300 group-hover:text-white'
                         }`}>
                         {option.text}
                       </span>

@@ -17,16 +17,49 @@ export function DataBackground() {
                 }}
             />
 
-            {/* Flying Data Streams (Matrix-lite effect) */}
-            <div className="absolute inset-0 overflow-hidden opacity-20 pointer-events-none">
-                {Array.from({ length: 20 }).map((_, i) => (
+            {/* Flying Tweets / Message Cards Effect */}
+            <div className="absolute inset-0 overflow-hidden pointer-events-none perspective-[1000px]">
+                {Array.from({ length: 8 }).map((_, i) => {
+                    // Random properties for each floating card
+                    const randomTop = Math.random() * 80 + 10; // 10% to 90%
+                    const duration = 15 + Math.random() * 20; // 15s to 35s
+                    const delay = Math.random() * -20; // Start at different times (negative to pre-warm)
+                    const scale = 0.5 + Math.random() * 0.5; // 0.5 to 1.0 size
+
+                    return (
+                        <div
+                            key={`tweet-${i}`}
+                            className="absolute left-[-200px] w-48 h-16 bg-white/5 border border-white/10 rounded-xl p-3 flex gap-3 backdrop-blur-sm shadow-xl animate-float-horizontal"
+                            style={{
+                                top: `${randomTop}%`,
+                                animationDuration: `${duration}s`,
+                                animationDelay: `${delay}s`,
+                                transform: `scale(${scale})`,
+                                opacity: 0.1 + Math.random() * 0.2, // Subtle opacity
+                            }}
+                        >
+                            {/* Avatar placeholder */}
+                            <div className="w-8 h-8 rounded-full bg-white/10 flex-shrink-0" />
+                            {/* Tweet lines placeholders */}
+                            <div className="flex-1 space-y-2 py-1">
+                                <div className="w-20 h-2 bg-white/10 rounded" />
+                                <div className="w-full h-2 bg-white/10 rounded" />
+                            </div>
+                        </div>
+                    );
+                })}
+            </div>
+
+            {/* Flying Data Streams (Matrix-lite effect) - Reduced density for cleanliness */}
+            <div className="absolute inset-0 overflow-hidden opacity-10 pointer-events-none">
+                {Array.from({ length: 10 }).map((_, i) => (
                     <div
                         key={i}
                         className="absolute text-[10px] text-primary font-mono whitespace-nowrap animate-data-stream"
                         style={{
                             left: `${Math.random() * 100}%`,
                             top: `${Math.random() * 100}%`,
-                            animationDuration: `${10 + Math.random() * 20}s`,
+                            animationDuration: `${15 + Math.random() * 20}s`,
                             animationDelay: `${Math.random() * 5}s`,
                             transform: `rotate(${Math.random() * 360}deg)`,
                             opacity: Math.random() * 0.5 + 0.2
