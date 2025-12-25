@@ -56,7 +56,7 @@ export default function App() {
   // Determine if user has access:
   // - Web: Connected wallet
   // - Mini App: Has FID AND has accepted welcome screen
-  const hasAccess = isConnected || (isInMiniApp && fid && hasAccepted);
+  const hasAccess = isConnected || (isInMiniApp && !!fid && hasAccepted === true);
 
   // Loading state
   if (!isReady && !isConnected) {

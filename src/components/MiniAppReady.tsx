@@ -40,7 +40,14 @@ export function MiniAppReady({ children }: { children?: React.ReactNode }) {
  */
 export function useMiniAppContext() {
   const { context, isFrameReady } = useMiniKit();
-  const isInMiniApp = useIsInMiniApp();
+  const isInMiniAppResult = useIsInMiniApp();
+
+  // `useIsInMiniApp` can be a boolean OR a query-like object depending on SDK version.
+  // Normalize to a plain boolean for the rest of the app.
+  const isInMiniApp =
+    typeof isInMiniAppResult === 'boolean'
+      ? isInMiniAppResult
+      : !!(isInMiniAppResult as unknown as { data?: boolean })?.data;
 
   return {
     context,
