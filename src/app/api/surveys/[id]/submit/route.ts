@@ -179,22 +179,31 @@ export async function POST(
     if (isFeatureEnabled('PAYMENTS') && payoutAddress) {
       payoutAmount = calculateRewardPerResponse(survey);
 
-      // For MVP: Store pending payment marker
-      // In production: Use OnchainKit Transaction Tray
-      payoutTxHash = `pending-${Date.now()}`;
-
-      // Generate claim signature NOW (so "Claim Later" doesn't require another backend call).
-      // This keeps identity ephemeral and avoids storing wallet/FID anywhere.
-      const nonce = generateNonce() as `0x${string}`;
-      const signature = (await createClaimSignature(
-        id,
-        payoutAddress as `0x${string}`,
-        nonce
-      )) as `0x${string}`;
-
-      // UI friendly amount (6 decimals)
+      // Calculate reward amount
       const rewardAmount = (parseFloat(survey.poolAmount) / survey.targetResponses).toFixed(6);
-      claim = { nonce, signature, rewardAmount };
+      const rewardAmountNum = parseFloat(rewardAmount);
+
+      // Only generate claim signature if reward > 0
+      // Contract will reject 0 ETH transactions anyway
+      if (rewardAmountNum > 0 && !isNaN(rewardAmountNum)) {
+        // For MVP: Store pending payment marker
+        // In production: Use OnchainKit Transaction Tray
+        payoutTxHash = `pending-${Date.now()}`;
+
+        // Generate claim signature NOW (so "Claim Later" doesn't require another backend call).
+        // This keeps identity ephemeral and avoids storing wallet/FID anywhere.
+        const nonce = generateNonce() as `0x${string}`;
+        const signature = (await createClaimSignature(
+          id,
+          payoutAddress as `0x${string}`,
+          nonce
+        )) as `0x${string}`;
+
+        claim = { nonce, signature, rewardAmount };
+      } else {
+        // No reward - no claim signature needed
+        console.log(`[Submit] Survey ${id} has no reward (${rewardAmount} ETH), skipping claim signature`);
+      }
     }
     
     // 5. Store anonymous response - NO identity data

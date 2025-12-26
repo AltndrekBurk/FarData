@@ -274,6 +274,8 @@ export default function SurveyDetailPage() {
 
   if (submitted) {
     const rewardAmount = claimData?.rewardAmount || (parseFloat(survey.poolAmount) / survey.targetResponses).toFixed(6);
+    const rewardAmountNum = parseFloat(rewardAmount);
+    const hasReward = rewardAmountNum > 0 && !isNaN(rewardAmountNum);
 
     // Already claimed - show success
     if (claimed) {
@@ -319,9 +321,15 @@ export default function SurveyDetailPage() {
             </div>
 
             <h1 className="text-2xl font-bold text-white mb-2">Response Submitted!</h1>
-            <p className="text-gray-300 mb-4">
-              Claim your reward of <span className="font-bold text-primary">{rewardAmount} ETH</span>
-            </p>
+            {hasReward ? (
+              <p className="text-gray-300 mb-4">
+                Claim your reward of <span className="font-bold text-primary">{rewardAmount} ETH</span>
+              </p>
+            ) : (
+              <p className="text-gray-300 mb-4">
+                Thank you for participating! This quest has no reward configured.
+              </p>
+            )}
 
             <div className="bg-white/5 p-4 rounded-xl border border-white/5 mb-6 text-left">
               <div className="flex items-start gap-3">
@@ -332,50 +340,58 @@ export default function SurveyDetailPage() {
               </div>
             </div>
 
-            {/* Claim Section */}
-            {claimLoading ? (
-              <div className="flex items-center justify-center gap-2 py-4 text-gray-400">
-                <Loader2 className="w-5 h-5 animate-spin" />
-                <span>Preparing claim...</span>
-              </div>
-            ) : claimError ? (
-              <div className="mb-4">
-                <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-red-300 text-sm mb-3">
-                  {claimError}
-                </div>
-                <button
-                  onClick={() => window.location.reload()}
-                  className="w-full py-3 bg-white/10 hover:bg-white/20 text-white rounded-xl font-medium transition-colors border border-white/10"
-                >
-                  Refresh
-                </button>
-              </div>
-            ) : claimData ? (
-              <div className="space-y-4">
-                <Transaction
-                  chainId={baseSepolia.id}
-                  calls={[getClaimRewardCalldata(surveyId, claimData.nonce as `0x${string}`, claimData.signature as `0x${string}`)]}
-                  onSuccess={handleClaimSuccess}
-                  onError={handleClaimError}
-                >
-                  <TransactionButton
-                    text={`Claim ${rewardAmount} ETH`}
-                    className="w-full bg-gradient-to-r from-green-500 to-emerald-600 text-white py-3 rounded-xl font-bold hover:shadow-lg hover:shadow-green-500/25 transition-all"
-                  />
-                  <TransactionStatus>
-                    <TransactionStatusLabel />
-                    <TransactionStatusAction />
-                  </TransactionStatus>
-                </Transaction>
+            {/* Claim Section - Only show if reward > 0 */}
+            {hasReward ? (
+              <>
+                {claimLoading ? (
+                  <div className="flex items-center justify-center gap-2 py-4 text-gray-400">
+                    <Loader2 className="w-5 h-5 animate-spin" />
+                    <span>Preparing claim...</span>
+                  </div>
+                ) : claimError ? (
+                  <div className="mb-4">
+                    <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-lg text-red-300 text-sm mb-3">
+                      {claimError}
+                    </div>
+                    <button
+                      onClick={() => window.location.reload()}
+                      className="w-full py-3 bg-white/10 hover:bg-white/20 text-white rounded-xl font-medium transition-colors border border-white/10"
+                    >
+                      Refresh
+                    </button>
+                  </div>
+                ) : claimData ? (
+                  <div className="space-y-4">
+                    <Transaction
+                      chainId={baseSepolia.id}
+                      calls={[getClaimRewardCalldata(surveyId, claimData.nonce as `0x${string}`, claimData.signature as `0x${string}`)]}
+                      onSuccess={handleClaimSuccess}
+                      onError={handleClaimError}
+                    >
+                      <TransactionButton
+                        text={`Claim ${rewardAmount} ETH`}
+                        className="w-full bg-gradient-to-r from-green-500 to-emerald-600 text-white py-3 rounded-xl font-bold hover:shadow-lg hover:shadow-green-500/25 transition-all"
+                      />
+                      <TransactionStatus>
+                        <TransactionStatusLabel />
+                        <TransactionStatusAction />
+                      </TransactionStatus>
+                    </Transaction>
 
-                <p className="text-[10px] text-gray-500">
-                  ⚠️ Base Sepolia Testnet
-                </p>
-              </div>
+                    <p className="text-[10px] text-gray-500">
+                      ⚠️ Base Sepolia Testnet
+                    </p>
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-center gap-2 py-4 text-gray-500">
+                    <Wallet className="w-5 h-5" />
+                    <span>Connect wallet to claim</span>
+                  </div>
+                )}
+              </>
             ) : (
-              <div className="flex items-center justify-center gap-2 py-4 text-gray-500">
-                <Wallet className="w-5 h-5" />
-                <span>Connect wallet to claim</span>
+              <div className="p-4 bg-yellow-500/10 border border-yellow-500/20 rounded-lg text-yellow-300 text-sm text-center mb-4">
+                ⚠️ This quest has no reward configured. Your response has been recorded.
               </div>
             )}
 
