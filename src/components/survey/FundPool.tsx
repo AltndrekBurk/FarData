@@ -60,48 +60,61 @@ export function FundPool({ survey, onFunded }: FundPoolProps) {
     ? poolAmount / survey.targetResponses
     : 0;
 
-  const handleSuccess = (response: { transactionReceipts?: Array<{ transactionHash: string }>; transactionHash?: string }) => {
-    console.log('[FundPool] Transaction success response:', JSON.stringify(response, null, 2));
+  const handleSuccess = (response: { transactionReceipts?: Array<{ transactionHash: string }>; transactionHash?: string; hash?: string }) => {
+    console.log('[FundPool] ✅ Transaction success response:', JSON.stringify(response, null, 2));
     
     // Try multiple ways to get transaction hash (OnchainKit may return different formats)
     const txHash = response.transactionReceipts?.[0]?.transactionHash 
       || response.transactionHash
+      || response.hash
       || (response as any).hash;
     
-    if (txHash) {
-      console.log('[FundPool] Transaction successful, hash:', txHash);
+    if (txHash && typeof txHash === 'string' && txHash.startsWith('0x')) {
+      console.log('[FundPool] ✅ Transaction successful, hash:', txHash);
       setTxError(null);
       
       // Call onFunded callback
       try {
+        console.log('[FundPool] Calling onFunded callback with hash:', txHash);
         onFunded(txHash);
       } catch (err) {
-        console.error('[FundPool] Error calling onFunded callback:', err);
-        setTxError('Transaction succeeded but failed to update quest status');
+        console.error('[FundPool] ❌ Error calling onFunded callback:', err);
+        setTxError('Transaction succeeded but failed to update quest status. Please refresh the page.');
       }
     } else {
-      console.error('[FundPool] No transaction hash found in response:', response);
-      setTxError('Transaction succeeded but no hash received. Please refresh the page.');
+      console.error('[FundPool] ❌ No valid transaction hash found in response:', {
+        response,
+        txHash,
+        type: typeof txHash,
+      });
+      setTxError('Transaction succeeded but no hash received. Please check the transaction in your wallet and refresh the page.');
     }
   };
 
-  const handleError = (err: { message?: string; code?: string; data?: any }) => {
-    console.error('[FundPool] Transaction error:', err);
+  const handleError = (err: { message?: string; code?: string; data?: any; name?: string }) => {
+    console.error('[FundPool] Transaction error:', JSON.stringify(err, null, 2));
 
     // More detailed error messages
     let errorMessage = 'Transaction failed';
 
-    if (err.message) {
-      errorMessage = err.message;
-      if (err.message.includes('Pool already exists') || err.message.includes('Pool was used before')) {
-        errorMessage = 'This quest pool has already been created. Please check the quest status.';
-      } else if (err.message.includes('Reward too small') || err.message.includes('Must send ETH')) {
-        errorMessage = `Reward per response is too small (${rewardPerResponse.toFixed(9)} ETH). Please increase pool amount or decrease target responses.`;
-      } else if (err.message.includes('user rejected') || err.message.includes('denied')) {
-        errorMessage = 'Transaction was rejected. Please approve the transaction in your wallet.';
-      } else if (err.message.includes('insufficient funds')) {
-        errorMessage = 'Insufficient ETH balance. Please add more ETH to your wallet.';
-      }
+    // Check error code/name first (more reliable)
+    const errorCode = err.code || err.name || '';
+    const errorMsg = err.message || '';
+
+    if (errorCode.includes('UserRejectedRequest') || errorMsg.includes('user rejected') || errorMsg.includes('denied') || errorMsg.includes('rejected')) {
+      errorMessage = 'Transaction was rejected. Please approve the transaction in your wallet when prompted.';
+    } else if (errorMsg.includes('Pool already exists') || errorMsg.includes('Pool was used before')) {
+      errorMessage = 'This quest pool has already been created. Please check the quest status.';
+    } else if (errorMsg.includes('Reward too small') || errorMsg.includes('Must send ETH')) {
+      errorMessage = `Reward per response is too small (${rewardPerResponse.toFixed(9)} ETH). Please increase pool amount or decrease target responses.`;
+    } else if (errorMsg.includes('insufficient funds') || errorCode.includes('INSUFFICIENT_FUNDS')) {
+      errorMessage = 'Insufficient ETH balance. Please add more ETH to your wallet.';
+    } else if (errorMsg.includes('network') || errorCode.includes('NETWORK')) {
+      errorMessage = 'Network error. Please check your connection and try again.';
+    } else if (errorMsg) {
+      errorMessage = errorMsg;
+    } else {
+      errorMessage = `Transaction failed (${errorCode || 'unknown error'}). Please try again.`;
     }
 
     setTxError(errorMessage);
