@@ -241,18 +241,33 @@ export async function checkEligibility(
     if (criteria.minAccountAgeDays !== undefined) {
       const now = Date.now();
       const registeredTime = tempProfile.registeredAt.getTime();
-      const accountAgeDays = Math.floor(
-        (now - registeredTime) / (1000 * 60 * 60 * 24)
-      );
+      const diffMs = now - registeredTime;
+      const accountAgeDays = Math.floor(diffMs / (1000 * 60 * 60 * 24));
       
-      // Debug logging
+      // Debug logging with more details
       console.log('[Eligibility] Account age check:', {
         registeredAt: tempProfile.registeredAt.toISOString(),
         registeredTime,
         now,
+        diffMs,
+        diffHours: Math.floor(diffMs / (1000 * 60 * 60)),
         accountAgeDays,
+        accountAgeDaysFloat: diffMs / (1000 * 60 * 60 * 24),
         required: criteria.minAccountAgeDays,
+        isEligible: accountAgeDays >= criteria.minAccountAgeDays,
       });
+      
+      // Additional validation: if registeredAt is in the future or very recent, something is wrong
+      if (registeredTime > now) {
+        console.error('[Eligibility] WARNING: registeredAt is in the future!', {
+          registeredAt: tempProfile.registeredAt.toISOString(),
+          now: new Date(now).toISOString(),
+        });
+        return {
+          eligible: false,
+          reason: 'Unable to verify account age'
+        };
+      }
       
       if (accountAgeDays < criteria.minAccountAgeDays) {
         return {
@@ -435,18 +450,31 @@ async function fetchProfileForEligibility(fid: number): Promise<TempProfileData 
     // Fix: Parse registered_at correctly - Neynar API may return different formats
     let registeredAt: Date;
     
-    // Debug: Log raw API response
-    console.log('[Eligibility] Neynar API response for registered_at:', {
+    // Debug: Log raw API response with ALL date-related fields
+    console.log('[Eligibility] Neynar API response for FID', fid, ':', {
       registered_at: user.registered_at,
       registered_at_type: typeof user.registered_at,
       timestamp: user.timestamp,
       timestamp_type: typeof user.timestamp,
+      created_at: user.created_at,
+      created_at_type: typeof user.created_at,
+      // Log all fields that might contain date info (for debugging only)
+      allDateFields: {
+        registered_at: user.registered_at,
+        timestamp: user.timestamp,
+        created_at: user.created_at,
+        // Check if there are other date fields
+        ...(user.custody_address && { custody_address: 'exists' }),
+        ...(user.verifications && { verifications_count: user.verifications?.length }),
+      },
     });
     
+    // Try multiple fields and formats
     if (user.registered_at) {
       // Try parsing as ISO string first (most common)
       if (typeof user.registered_at === 'string' && user.registered_at.includes('T')) {
         registeredAt = new Date(user.registered_at);
+        console.log('[Eligibility] Parsed registered_at as ISO string:', registeredAt.toISOString());
       } else {
         // Try as Unix timestamp (seconds or milliseconds)
         const timestamp = typeof user.registered_at === 'number' 
@@ -456,10 +484,33 @@ async function fetchProfileForEligibility(fid: number): Promise<TempProfileData 
         // Check if it's already in milliseconds (timestamp > year 2001)
         if (timestamp > 1000000000000) {
           registeredAt = new Date(timestamp);
-        } else {
+          console.log('[Eligibility] Parsed registered_at as milliseconds timestamp:', registeredAt.toISOString());
+        } else if (timestamp > 0) {
           // Assume seconds, convert to milliseconds
           registeredAt = new Date(timestamp * 1000);
+          console.log('[Eligibility] Parsed registered_at as seconds timestamp:', registeredAt.toISOString());
+        } else {
+          console.warn('[Eligibility] Invalid registered_at timestamp:', timestamp);
+          registeredAt = new Date(0); // Fallback to epoch
         }
+      }
+    } else if (user.created_at) {
+      // Try created_at as fallback
+      if (typeof user.created_at === 'string' && user.created_at.includes('T')) {
+        registeredAt = new Date(user.created_at);
+        console.log('[Eligibility] Using created_at as ISO string:', registeredAt.toISOString());
+      } else {
+        const timestamp = typeof user.created_at === 'number' 
+          ? user.created_at 
+          : parseInt(String(user.created_at), 10);
+        if (timestamp > 1000000000000) {
+          registeredAt = new Date(timestamp);
+        } else if (timestamp > 0) {
+          registeredAt = new Date(timestamp * 1000);
+        } else {
+          registeredAt = new Date(0);
+        }
+        console.log('[Eligibility] Using created_at as timestamp:', registeredAt.toISOString());
       }
     } else if (user.timestamp) {
       // Fallback to timestamp field
@@ -468,12 +519,15 @@ async function fetchProfileForEligibility(fid: number): Promise<TempProfileData 
         : parseInt(String(user.timestamp), 10);
       if (timestamp > 1000000000000) {
         registeredAt = new Date(timestamp);
-      } else {
+      } else if (timestamp > 0) {
         registeredAt = new Date(timestamp * 1000);
+      } else {
+        registeredAt = new Date(0);
       }
+      console.log('[Eligibility] Using timestamp field:', registeredAt.toISOString());
     } else {
       // Last resort: use current time (shouldn't happen)
-      console.warn('[Eligibility] No registered_at or timestamp found, using current time');
+      console.warn('[Eligibility] No registered_at, created_at, or timestamp found, using current time');
       registeredAt = new Date();
     }
     
