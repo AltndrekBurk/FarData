@@ -239,13 +239,25 @@ export async function checkEligibility(
 
     // Check account age
     if (criteria.minAccountAgeDays !== undefined) {
+      const now = Date.now();
+      const registeredTime = tempProfile.registeredAt.getTime();
       const accountAgeDays = Math.floor(
-        (Date.now() - tempProfile.registeredAt.getTime()) / (1000 * 60 * 60 * 24)
+        (now - registeredTime) / (1000 * 60 * 60 * 24)
       );
+      
+      // Debug logging
+      console.log('[Eligibility] Account age check:', {
+        registeredAt: tempProfile.registeredAt.toISOString(),
+        registeredTime,
+        now,
+        accountAgeDays,
+        required: criteria.minAccountAgeDays,
+      });
+      
       if (accountAgeDays < criteria.minAccountAgeDays) {
         return {
           eligible: false,
-          reason: `Account must be at least ${criteria.minAccountAgeDays} days old`
+          reason: `Account must be at least ${criteria.minAccountAgeDays} days old (your account is ${accountAgeDays} days old)`
         };
       }
     }
@@ -420,21 +432,37 @@ async function fetchProfileForEligibility(fid: number): Promise<TempProfileData 
 
     // Extract ONLY allowed fields - ignore everything else
     // Per .cursorrules: "FORBIDDEN (even temporarily): username, bio, profile image"
-    // Fix: Parse registered_at correctly - Neynar returns Unix timestamp in seconds
+    // Fix: Parse registered_at correctly - Neynar API may return different formats
     let registeredAt: Date;
+    
+    // Debug: Log raw API response
+    console.log('[Eligibility] Neynar API response for registered_at:', {
+      registered_at: user.registered_at,
+      registered_at_type: typeof user.registered_at,
+      timestamp: user.timestamp,
+      timestamp_type: typeof user.timestamp,
+    });
+    
     if (user.registered_at) {
-      // Neynar API returns Unix timestamp in seconds, convert to milliseconds
-      const timestamp = typeof user.registered_at === 'number' 
-        ? user.registered_at 
-        : parseInt(String(user.registered_at), 10);
-      // Check if it's already in milliseconds (unlikely but safe)
-      if (timestamp > 1000000000000) {
-        registeredAt = new Date(timestamp);
+      // Try parsing as ISO string first (most common)
+      if (typeof user.registered_at === 'string' && user.registered_at.includes('T')) {
+        registeredAt = new Date(user.registered_at);
       } else {
-        registeredAt = new Date(timestamp * 1000);
+        // Try as Unix timestamp (seconds or milliseconds)
+        const timestamp = typeof user.registered_at === 'number' 
+          ? user.registered_at 
+          : parseInt(String(user.registered_at), 10);
+        
+        // Check if it's already in milliseconds (timestamp > year 2001)
+        if (timestamp > 1000000000000) {
+          registeredAt = new Date(timestamp);
+        } else {
+          // Assume seconds, convert to milliseconds
+          registeredAt = new Date(timestamp * 1000);
+        }
       }
     } else if (user.timestamp) {
-      // Fallback to timestamp field (also in seconds)
+      // Fallback to timestamp field
       const timestamp = typeof user.timestamp === 'number' 
         ? user.timestamp 
         : parseInt(String(user.timestamp), 10);
@@ -445,8 +473,21 @@ async function fetchProfileForEligibility(fid: number): Promise<TempProfileData 
       }
     } else {
       // Last resort: use current time (shouldn't happen)
+      console.warn('[Eligibility] No registered_at or timestamp found, using current time');
       registeredAt = new Date();
     }
+    
+    // Validate parsed date
+    if (isNaN(registeredAt.getTime())) {
+      console.error('[Eligibility] Invalid date parsed:', {
+        registered_at: user.registered_at,
+        parsed: registeredAt,
+      });
+      // Fallback to a very old date to fail eligibility check safely
+      registeredAt = new Date(0);
+    }
+    
+    console.log('[Eligibility] Parsed registeredAt:', registeredAt.toISOString());
 
     const tempProfile: TempProfileData = {
       fid: user.fid,

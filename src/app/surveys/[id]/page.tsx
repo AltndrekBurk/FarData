@@ -132,27 +132,7 @@ export default function SurveyDetailPage() {
     }
   }, [surveyId, address]);
 
-  const handleFormSubmit = useCallback((answers: Answer[]) => {
-    setPendingAnswers(answers);
-    setError(null);
-
-    if (!isConnected) {
-      setAuthStep('wallet');
-      connect({ connector: coinbaseWallet({ appName: 'FarData' }) });
-    } else if (address) {
-      setAuthStep('submitting');
-      submitResponse(answers, address);
-    }
-  }, [isConnected, address, connect]);
-
-  useEffect(() => {
-    if (pendingAnswers && authStep === 'wallet' && isConnected && address) {
-      setAuthStep('submitting');
-      submitResponse(pendingAnswers, address);
-    }
-  }, [isConnected, authStep, pendingAnswers, address]);
-
-  const submitResponse = async (answers: Answer[], payoutAddress: string) => {
+  const submitResponse = useCallback(async (answers: Answer[], payoutAddress: string) => {
     setIsSubmitting(true);
     try {
       const response = await fetch(`/api/surveys/${surveyId}/submit`, {
@@ -208,7 +188,29 @@ export default function SurveyDetailPage() {
     } finally {
       setIsSubmitting(false);
     }
-  };
+  }, [surveyId, miniAppFid]);
+
+  const handleFormSubmit = useCallback((answers: Answer[]) => {
+    setPendingAnswers(answers);
+    setError(null);
+
+    if (!isConnected) {
+      setAuthStep('wallet');
+      connect({ connector: coinbaseWallet({ appName: 'FarData' }) });
+    } else if (address) {
+      setAuthStep('submitting');
+      submitResponse(answers, address);
+    }
+  }, [isConnected, address, connect, submitResponse]);
+
+  useEffect(() => {
+    if (pendingAnswers && authStep === 'wallet' && isConnected && address) {
+      setAuthStep('submitting');
+      submitResponse(pendingAnswers, address);
+    }
+  }, [isConnected, authStep, pendingAnswers, address, submitResponse]);
+
+
 
   // Note: claim signature is produced at submit-time. We intentionally avoid regenerating it later
   // because we do not persist identity on the server in Phase 1.
