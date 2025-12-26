@@ -327,83 +327,180 @@ export default function CreateQuestPage() {
                   <div className="p-2 rounded-lg bg-secondary/10">
                     <Users className="w-6 h-6 text-secondary" />
                   </div>
-                  <h2 className="text-xl font-bold text-white">Targeting Profiles</h2>
+                  <h2 className="text-xl font-bold text-white">Eligibility Criteria</h2>
+                  <p className="text-xs text-gray-400 ml-2">Filter participants by Farcaster activity</p>
                 </div>
 
                 <div className="space-y-6">
+                  {/* Profile Criteria */}
                   <div className="grid grid-cols-3 gap-4">
                     <div className="space-y-2">
-                      <label className="block text-[10px] font-bold text-gray-500 uppercase">Min Followers</label>
+                      <label className="block text-xs font-medium text-gray-400">Min Followers</label>
                       <input
                         type="number"
                         value={eligibility.minFollowers}
                         onChange={(e) => setEligibility({ ...eligibility, minFollowers: e.target.value })}
-                        className="w-full px-3 py-3 bg-black/40 border border-white/10 rounded-xl text-white outline-none focus:border-secondary/50"
+                        className="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl text-white outline-none focus:border-secondary/50"
+                        placeholder="0"
+                        min="0"
                       />
                     </div>
                     <div className="space-y-2">
-                      <label className="block text-[10px] font-bold text-gray-500 uppercase">Min Age (Days)</label>
+                      <label className="block text-xs font-medium text-gray-400">Min Age (Days)</label>
                       <input
                         type="number"
                         value={eligibility.minAccountAgeDays}
                         onChange={(e) => setEligibility({ ...eligibility, minAccountAgeDays: e.target.value })}
-                        className="w-full px-3 py-3 bg-black/40 border border-white/10 rounded-xl text-white outline-none focus:border-secondary/50"
+                        className="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl text-white outline-none focus:border-secondary/50"
+                        placeholder="0"
+                        min="0"
                       />
                     </div>
                     <div className="space-y-2">
-                      <label className="block text-[10px] font-bold text-gray-500 uppercase">Min Casts</label>
+                      <label className="block text-xs font-medium text-gray-400">Min Casts</label>
                       <input
                         type="number"
                         value={eligibility.minCastCount}
                         onChange={(e) => setEligibility({ ...eligibility, minCastCount: e.target.value })}
-                        className="w-full px-3 py-3 bg-black/40 border border-white/10 rounded-xl text-white outline-none focus:border-secondary/50"
+                        className="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl text-white outline-none focus:border-secondary/50"
+                        placeholder="0"
+                        min="0"
                       />
                     </div>
                   </div>
 
-                  <div className="pt-4 border-t border-white/5 space-y-4">
-                    <div className="flex items-center gap-2">
-                      <div className="w-1.5 h-6 bg-secondary rounded-full" />
-                      <h3 className="text-sm font-bold uppercase tracking-wider text-white">Advanced Constraints</h3>
-                    </div>
+                  {/* Channel Activity */}
+                  <div className="pt-4 border-t border-white/10">
+                    <h3 className="text-sm font-medium text-white mb-3 flex items-center gap-2">
+                      📢 Channel Activity <span className="text-[10px] text-gray-500 border border-white/10 px-1.5 py-0.5 rounded ml-2">Optional</span>
+                    </h3>
+
                     <div className="grid grid-cols-2 gap-4">
                       <div>
-                        <label className="block text-xs font-medium text-gray-500 mb-2">Channel ID</label>
+                        <label className="block text-xs font-medium text-gray-400 mb-1">Channel ID</label>
                         <input
                           type="text"
                           value={eligibility.channelId}
                           onChange={(e) => setEligibility({ ...eligibility, channelId: e.target.value })}
-                          className="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl text-white"
+                          className="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl text-white focus:border-secondary/50 outline-none"
                           placeholder="e.g. base"
                         />
                       </div>
+
                       <div>
-                        <label className="block text-xs font-medium text-gray-500 mb-2">Must Follow FID</label>
+                        <label className="block text-xs font-medium text-gray-400 mb-1">Min Channel Casts</label>
+                        <input
+                          type="number"
+                          value={eligibility.minChannelCasts}
+                          onChange={(e) => setEligibility({ ...eligibility, minChannelCasts: e.target.value })}
+                          className="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl text-white focus:border-secondary/50 outline-none"
+                          placeholder="0"
+                          min="0"
+                          disabled={!eligibility.channelId}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="mt-3">
+                      <label className="flex items-center gap-2 cursor-pointer group">
+                        <input
+                          type="checkbox"
+                          checked={eligibility.mustBeChannelMember}
+                          onChange={(e) => setEligibility({ ...eligibility, mustBeChannelMember: e.target.checked })}
+                          className="w-4 h-4 rounded border-gray-500 bg-transparent text-primary focus:ring-primary/50"
+                          disabled={!eligibility.channelId}
+                        />
+                        <span className="text-sm text-gray-400 group-hover:text-white transition-colors">
+                          Must be a member of the channel
+                        </span>
+                      </label>
+                    </div>
+                  </div>
+
+                  {/* Token Balance */}
+                  <div className="pt-4 border-t border-white/10">
+                    <h3 className="text-sm font-medium text-white mb-3 flex items-center gap-2">
+                      💰 Token Balance <span className="text-[10px] text-gray-500 border border-white/10 px-1.5 py-0.5 rounded ml-2">Optional</span>
+                    </h3>
+                    <p className="text-xs text-gray-500 mb-3">
+                      Require participants to hold a minimum token balance on Base chain
+                    </p>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-medium text-gray-400 mb-1">Token Symbol</label>
+                        <select
+                          value={eligibility.tokenSymbol}
+                          onChange={(e) => setEligibility({ ...eligibility, tokenSymbol: e.target.value })}
+                          className="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl text-white focus:border-secondary/50 outline-none appearance-none cursor-pointer"
+                        >
+                          <option value="ETH">ETH</option>
+                          <option value="USDC">USDC</option>
+                          <option value="DEGEN">DEGEN</option>
+                          <option value="HIGHER">HIGHER</option>
+                          <option value="BUILD">BUILD</option>
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-gray-400 mb-1">Min Balance</label>
+                        <input
+                          type="number"
+                          value={eligibility.minTokenBalance}
+                          onChange={(e) => setEligibility({ ...eligibility, minTokenBalance: e.target.value })}
+                          className="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl text-white focus:border-secondary/50 outline-none"
+                          placeholder="0.0"
+                          min="0"
+                          step="0.0001"
+                        />
+                      </div>
+                    </div>
+
+                    <p className="text-[10px] text-gray-500 mt-2">
+                      ℹ️ Balance checked via Neynar API on Base network
+                    </p>
+                  </div>
+
+                  {/* Follow Requirement */}
+                  <div className="pt-4 border-t border-white/10">
+                    <h3 className="text-sm font-medium text-white mb-3 flex items-center gap-2">
+                      👤 Follow Requirement <span className="text-[10px] text-gray-500 border border-white/10 px-1.5 py-0.5 rounded ml-2">Optional</span>
+                    </h3>
+                    <p className="text-xs text-gray-500 mb-3">
+                      Require participants to follow a specific Farcaster user
+                    </p>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-medium text-gray-400 mb-1">Target FID to Follow</label>
                         <input
                           type="number"
                           value={eligibility.mustFollowFid}
                           onChange={(e) => setEligibility({ ...eligibility, mustFollowFid: e.target.value })}
-                          className="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl text-white"
-                          placeholder="9152"
+                          className="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl text-white focus:border-secondary/50 outline-none"
+                          placeholder="Enter FID (e.g. 9152)"
+                          min="1"
                         />
                       </div>
+
                       {eligibility.mustFollowFid && (
                         <div>
-                          <label className="block text-xs font-medium text-gray-500 mb-2">Min Follow Duration (Days)</label>
+                          <label className="block text-xs font-medium text-gray-400 mb-1">Min Follow Duration (Days)</label>
                           <input
                             type="number"
-                            min="0"
                             value={eligibility.minFollowDurationDays}
                             onChange={(e) => setEligibility({ ...eligibility, minFollowDurationDays: e.target.value })}
-                            className="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl text-white"
+                            className="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl text-white focus:border-secondary/50 outline-none"
                             placeholder="0"
+                            min="0"
                           />
-                          <p className="text-xs text-gray-600 mt-1">
-                            Minimum days since user started following FID {eligibility.mustFollowFid}
-                          </p>
                         </div>
                       )}
                     </div>
+
+                    <p className="text-[10px] text-gray-500 mt-2">
+                      ℹ️ The user MUST be following this FID to be eligible.
+                    </p>
                   </div>
                 </div>
               </GlassCard>
