@@ -123,16 +123,20 @@ export interface EligibilityCriteria {
   minFollowers?: number;
   minAccountAgeDays?: number;
   minCastCount?: number;
-  
+
   // Channel activity criteria (per docs/external/index.md: Farcaster social data integration)
   channelId?: string;           // Farcaster channel ID (e.g., "base", "farcaster")
   minChannelCasts?: number;     // Min casts in the channel
   mustBeChannelMember?: boolean; // Must be a member/follower of the channel
-  
+
   // Token balance criteria (via Neynar API - Base chain)
   // Per docs.neynar.com: fetchUserBalance endpoint
   minTokenBalance?: string;     // Minimum token amount (e.g., "0.1")
   tokenSymbol?: string;         // Token symbol (e.g., "ETH", "USDC")
+
+  // Follow criteria
+  mustFollowFid?: number;       // FID that the user must follow
+  minFollowDurationDays?: number; // Minimum days since following started
 }
 
 /**
@@ -168,6 +172,14 @@ interface TempChannelData {
 }
 
 /**
+ * Temporary follow data for eligibility check
+ */
+interface TempFollowData {
+  isFollowing: boolean;       // Whether user follows the target FID
+  followStartedAt?: Date;     // When the follow relationship started (if available)
+}
+
+/**
  * Temporary token balance data for eligibility check
  * This data exists in RAM only and must be deleted immediately
  * 
@@ -200,122 +212,140 @@ export async function checkEligibility(
 ): Promise<EligibilityResult> {
   // Guard - ensure feature is enabled
   requireNeynarEligibility();
-  
+
   // Temporary profile data - RAM only
   let tempProfile: TempProfileData | null = null;
   let tempChannelData: TempChannelData | null = null;
   let tempTokenData: TempTokenBalanceData[] | null = null;
-  
+  let tempFollowData: TempFollowData | null = null;
+
   try {
     // Fetch profile from Neynar
     tempProfile = await fetchProfileForEligibility(fid);
-    
+
     if (!tempProfile) {
       return { eligible: false, reason: 'Profile not found' };
     }
-    
+
     // Check follower count
     if (criteria.minFollowers !== undefined) {
       if (tempProfile.followerCount < criteria.minFollowers) {
-        return { 
-          eligible: false, 
-          reason: `Minimum ${criteria.minFollowers} followers required` 
+        return {
+          eligible: false,
+          reason: `Minimum ${criteria.minFollowers} followers required`
         };
       }
     }
-    
+
     // Check account age
     if (criteria.minAccountAgeDays !== undefined) {
       const accountAgeDays = Math.floor(
         (Date.now() - tempProfile.registeredAt.getTime()) / (1000 * 60 * 60 * 24)
       );
       if (accountAgeDays < criteria.minAccountAgeDays) {
-        return { 
-          eligible: false, 
-          reason: `Account must be at least ${criteria.minAccountAgeDays} days old` 
+        return {
+          eligible: false,
+          reason: `Account must be at least ${criteria.minAccountAgeDays} days old`
         };
       }
     }
-    
+
     // Check cast count
     if (criteria.minCastCount !== undefined) {
       if (tempProfile.castCount < criteria.minCastCount) {
-        return { 
-          eligible: false, 
-          reason: `Minimum ${criteria.minCastCount} casts required` 
+        return {
+          eligible: false,
+          reason: `Minimum ${criteria.minCastCount} casts required`
         };
       }
     }
-    
+
     // Channel activity checks (per docs/external/index.md: Farcaster data integration)
     if (criteria.channelId) {
       tempChannelData = await fetchChannelActivityForEligibility(fid, criteria.channelId);
-      
+
       if (!tempChannelData) {
         return { eligible: false, reason: 'Failed to verify channel activity' };
       }
-      
+
       // Check channel membership
       if (criteria.mustBeChannelMember && !tempChannelData.isChannelMember) {
-        return { 
-          eligible: false, 
-          reason: `Must be a member of /${criteria.channelId} channel` 
+        return {
+          eligible: false,
+          reason: `Must be a member of /${criteria.channelId} channel`
         };
       }
-      
+
       // Check channel cast count
       if (criteria.minChannelCasts !== undefined) {
         if (tempChannelData.channelCastCount < criteria.minChannelCasts) {
-          return { 
-            eligible: false, 
-            reason: `Minimum ${criteria.minChannelCasts} casts in /${criteria.channelId} required` 
+          return {
+            eligible: false,
+            reason: `Minimum ${criteria.minChannelCasts} casts in /${criteria.channelId} required`
           };
         }
       }
     }
-    
+
     // Token balance checks (per docs.neynar.com: fetchUserBalance)
     if (criteria.minTokenBalance && criteria.tokenSymbol) {
       tempTokenData = await fetchUserTokenBalances(fid);
-      
+
       if (!tempTokenData) {
         return { eligible: false, reason: 'Failed to verify token balance' };
       }
-      
+
       // Find the specified token
       const targetToken = tempTokenData.find(
         t => t.tokenSymbol.toUpperCase() === criteria.tokenSymbol!.toUpperCase()
       );
-      
+
       if (!targetToken) {
-        return { 
-          eligible: false, 
-          reason: `No ${criteria.tokenSymbol} found in wallet` 
+        return {
+          eligible: false,
+          reason: `No ${criteria.tokenSymbol} found in wallet`
         };
       }
-      
+
       // Check minimum balance
       const requiredBalance = parseFloat(criteria.minTokenBalance);
       const actualBalance = parseFloat(targetToken.balance);
-      
+
       if (actualBalance < requiredBalance) {
-        return { 
-          eligible: false, 
-          reason: `Minimum ${criteria.minTokenBalance} ${criteria.tokenSymbol} required (you have ${targetToken.balance})` 
+        return {
+          eligible: false,
+          reason: `Minimum ${criteria.minTokenBalance} ${criteria.tokenSymbol} required (you have ${targetToken.balance})`
         };
       }
     }
-    
+
+    // Follower checks
+    if (criteria.mustFollowFid) {
+      tempFollowData = await fetchFollowStatusForEligibility(fid, criteria.mustFollowFid);
+
+      if (!tempFollowData) {
+        return { eligible: false, reason: 'Failed to verify follow status' };
+      }
+
+      if (!tempFollowData.isFollowing) {
+        return {
+          eligible: false,
+          reason: `You must follow FID ${criteria.mustFollowFid} to participate`
+        };
+      }
+    }
+
     // All checks passed
     return { eligible: true };
-    
+
   } finally {
     // CRITICAL: Delete all temporary data
     // Per .cursorrules: "Immediate deletion is mandatory"
     tempProfile = null;
     tempChannelData = null;
     tempTokenData = null;
-    
+    tempFollowData = null;
+
     // Force garbage collection hint (not guaranteed but helps)
     if (global.gc) {
       global.gc();
@@ -338,12 +368,12 @@ export async function checkEligibility(
  */
 async function fetchProfileForEligibility(fid: number): Promise<TempProfileData | null> {
   const apiKey = process.env.NEYNAR_API_KEY;
-  
+
   if (!apiKey) {
     console.error('NEYNAR_API_KEY not configured');
     throw new Error('Neynar API not configured');
   }
-  
+
   try {
     // Fetch user profile from Neynar
     const response = await fetch(
@@ -352,33 +382,61 @@ async function fetchProfileForEligibility(fid: number): Promise<TempProfileData 
         headers: buildNeynarHeaders(apiKey),
       }
     );
-    
+
     if (!response.ok) {
       console.error('Neynar API error:', response.status);
       return null;
     }
-    
+
     const data = await response.json();
-    
+
     if (!data.users || data.users.length === 0) {
       return null;
     }
-    
+
     const user = data.users[0];
-    
+
     // Extract ONLY allowed fields - ignore everything else
     // Per .cursorrules: "FORBIDDEN (even temporarily): username, bio, profile image"
+    // Fix: Parse registered_at correctly - Neynar returns Unix timestamp in seconds
+    let registeredAt: Date;
+    if (user.registered_at) {
+      // Neynar API returns Unix timestamp in seconds, convert to milliseconds
+      const timestamp = typeof user.registered_at === 'number' 
+        ? user.registered_at 
+        : parseInt(String(user.registered_at), 10);
+      // Check if it's already in milliseconds (unlikely but safe)
+      if (timestamp > 1000000000000) {
+        registeredAt = new Date(timestamp);
+      } else {
+        registeredAt = new Date(timestamp * 1000);
+      }
+    } else if (user.timestamp) {
+      // Fallback to timestamp field (also in seconds)
+      const timestamp = typeof user.timestamp === 'number' 
+        ? user.timestamp 
+        : parseInt(String(user.timestamp), 10);
+      if (timestamp > 1000000000000) {
+        registeredAt = new Date(timestamp);
+      } else {
+        registeredAt = new Date(timestamp * 1000);
+      }
+    } else {
+      // Last resort: use current time (shouldn't happen)
+      registeredAt = new Date();
+    }
+
     const tempProfile: TempProfileData = {
       fid: user.fid,
       followerCount: user.follower_count || 0,
-      registeredAt: new Date(user.active_status_timestamp || user.timestamp || Date.now()),
+      registeredAt: registeredAt,
       castCount: user.cast_count || 0,
     };
-    
+
     // DO NOT access: user.username, user.display_name, user.pfp_url, user.bio, etc.
-    
+
     return tempProfile;
-    
+
   } catch (error) {
     console.error('Error fetching Neynar profile:', error);
     return null;
@@ -399,16 +457,16 @@ async function fetchProfileForEligibility(fid: number): Promise<TempProfileData 
  * @returns TempChannelData or null if not found
  */
 async function fetchChannelActivityForEligibility(
-  fid: number, 
+  fid: number,
   channelId: string
 ): Promise<TempChannelData | null> {
   const apiKey = process.env.NEYNAR_API_KEY;
-  
+
   if (!apiKey) {
     console.error('NEYNAR_API_KEY not configured');
     throw new Error('Neynar API not configured');
   }
-  
+
   try {
     // Check channel membership - user following the channel
     const membershipResponse = await fetch(
@@ -417,14 +475,14 @@ async function fetchChannelActivityForEligibility(
         headers: buildNeynarHeaders(apiKey),
       }
     );
-    
+
     let isChannelMember = false;
     if (membershipResponse.ok) {
       const membershipData = await membershipResponse.json();
       // If user is in the members list, they're a member
       isChannelMember = membershipData.members?.length > 0;
     }
-    
+
     // Fetch user's casts in the channel
     // Using feed endpoint filtered by channel and author
     const castsResponse = await fetch(
@@ -433,7 +491,7 @@ async function fetchChannelActivityForEligibility(
         headers: buildNeynarHeaders(apiKey),
       }
     );
-    
+
     let channelCastCount = 0;
     if (castsResponse.ok) {
       const castsData = await castsResponse.json();
@@ -444,7 +502,7 @@ async function fetchChannelActivityForEligibility(
         (cast: { author: { fid: number } }) => cast.author.fid === fid
       ).length || 0;
     }
-    
+
     // Alternative: Try channel-specific user casts endpoint
     if (channelCastCount === 0) {
       const userCastsResponse = await fetch(
@@ -453,19 +511,19 @@ async function fetchChannelActivityForEligibility(
           headers: buildNeynarHeaders(apiKey),
         }
       );
-      
+
       if (userCastsResponse.ok) {
         const userCastsData = await userCastsResponse.json();
         channelCastCount = userCastsData.casts?.length || 0;
       }
     }
-    
+
     // Return ONLY numeric data - no cast content, usernames, etc.
     return {
       channelCastCount,
       isChannelMember,
     };
-    
+
   } catch (error) {
     console.error('Error fetching channel activity:', error);
     return null;
@@ -485,12 +543,12 @@ async function fetchChannelActivityForEligibility(
  */
 async function fetchUserTokenBalances(fid: number): Promise<TempTokenBalanceData[] | null> {
   const apiKey = process.env.NEYNAR_API_KEY;
-  
+
   if (!apiKey) {
     console.error('NEYNAR_API_KEY not configured');
     throw new Error('Neynar API not configured');
   }
-  
+
   try {
     // Fetch user balance from Neynar
     // Per docs.neynar.com: networks currently only supports 'base'
@@ -500,38 +558,38 @@ async function fetchUserTokenBalances(fid: number): Promise<TempTokenBalanceData
         headers: buildNeynarHeaders(apiKey),
       }
     );
-    
+
     if (!response.ok) {
       console.error('Neynar Balance API error:', response.status);
       return null;
     }
-    
+
     const data = await response.json();
-    
+
     if (!data.user_balance || !data.user_balance.address_balances) {
       return [];
     }
-    
+
     // Extract token balances from all verified addresses
     // Per .cursorrules: "FORBIDDEN (even temporarily): wallet address"
     // We only extract balance data, not addresses
     const tokenBalances: TempTokenBalanceData[] = [];
-    
+
     for (const addressBalance of data.user_balance.address_balances) {
       if (!addressBalance.token_balances) continue;
-      
+
       for (const tokenBalance of addressBalance.token_balances) {
         // Check if this token already exists (aggregate from multiple addresses)
         const existingToken = tokenBalances.find(
           t => t.tokenSymbol.toUpperCase() === tokenBalance.token.symbol.toUpperCase()
         );
-        
+
         if (existingToken) {
           // Add balances together
           const currentBalance = parseFloat(existingToken.balance);
           const additionalBalance = parseFloat(tokenBalance.balance.in_token);
           existingToken.balance = (currentBalance + additionalBalance).toString();
-          
+
           const currentUsdc = parseFloat(existingToken.balanceInUsdc);
           const additionalUsdc = parseFloat(tokenBalance.balance.in_usdc || '0');
           existingToken.balanceInUsdc = (currentUsdc + additionalUsdc).toString();
@@ -544,9 +602,9 @@ async function fetchUserTokenBalances(fid: number): Promise<TempTokenBalanceData
         }
       }
     }
-    
+
     return tokenBalances;
-    
+
   } catch (error) {
     console.error('Error fetching Neynar user balance:', error);
     return null;
@@ -600,4 +658,56 @@ async function createParticipationHash(fid: number, surveyId: string): Promise<s
   const hashArray = Array.from(new Uint8Array(hashBuffer));
   return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
 }
+
+/**
+ * Check if a user follows a target FID using Neynar.
+ * 
+ * @param fid - The user's FID
+ * @param targetFid - The FID to check if the user follows
+ */
+async function fetchFollowStatusForEligibility(
+  fid: number,
+  targetFid: number
+): Promise<TempFollowData | null> {
+  const apiKey = process.env.NEYNAR_API_KEY;
+
+  if (!apiKey) {
+    console.error('NEYNAR_API_KEY not configured');
+    throw new Error('Neynar API not configured');
+  }
+
+  try {
+    // We check if 'fid' follows 'targetFid'
+    // This is done by fetching targetFid with fid as viewer_fid
+    const response = await fetch(
+      `https://api.neynar.com/v2/farcaster/user/bulk?fids=${targetFid}&viewer_fid=${fid}`,
+      {
+        headers: buildNeynarHeaders(apiKey),
+      }
+    );
+
+    if (!response.ok) {
+      console.error('Neynar Follow Status API error:', response.status);
+      return null;
+    }
+
+    const data = await response.json();
+
+    if (!data.users || data.users.length === 0) {
+      return { isFollowing: false };
+    }
+
+    const targetUser = data.users[0];
+
+    // Neynar returns viewer_context.following as true if viewer_fid follows the user
+    return {
+      isFollowing: !!targetUser.viewer_context?.following
+    };
+
+  } catch (error) {
+    console.error('Error fetching follow status:', error);
+    return null;
+  }
+}
+
 

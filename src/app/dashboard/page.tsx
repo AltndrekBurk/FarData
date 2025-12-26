@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAccount, useConnect } from 'wagmi';
 import { coinbaseWallet } from 'wagmi/connectors';
-import { Plus, Home, BarChart, Lock } from 'lucide-react';
+import { Plus, Home, BarChart, Lock, Zap, Target } from 'lucide-react';
 import { Survey } from '~/lib/db/schema';
 import { SurveyCard } from '~/components/survey/SurveyCard';
 import { PageLayout } from '~/components/ui/PageLayout';
@@ -89,7 +89,7 @@ export default function DashboardPage() {
     <PageLayout maxWidth="xl">
       <div className="flex items-center justify-between mb-8">
         <div>
-          <h1 className="text-3xl font-bold text-white mb-1">Dashboard</h1>
+          <h1 className="text-3xl font-bold text-white mb-1">Mission Control</h1>
           <p className="text-sm text-gray-400 font-mono bg-white/5 py-1 px-3 rounded-full inline-block border border-white/5">
             {address?.slice(0, 6)}...{address?.slice(-4)}
           </p>
@@ -117,21 +117,21 @@ export default function DashboardPage() {
       )}
 
       {surveys.length === 0 ? (
-        <GlassCard variant="default" className="text-center py-20">
-          <div className="w-20 h-20 rounded-full bg-white/5 flex items-center justify-center mx-auto mb-6">
-            <BarChart className="w-10 h-10 text-gray-600" />
+        <GlassCard variant="default" className="text-center py-20 border-white/5 bg-white/[0.02]">
+          <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-primary/10 to-secondary/10 flex items-center justify-center mx-auto mb-6 shadow-xl border border-white/5">
+            <Target className="w-10 h-10 text-primary" />
           </div>
-          <h2 className="text-xl font-medium text-white mb-2">
-            No Quests Active
+          <h2 className="text-2xl font-bold text-white mb-2">
+            No Active Missions
           </h2>
-          <p className="text-gray-400 mb-8">
-            Deploy your first quest to start collecting data missions
+          <p className="text-gray-400 mb-8 max-w-sm mx-auto">
+            You haven't deployed any data missions yet. Launch your first quest to collect Farcaster intel.
           </p>
           <Link
             href="/dashboard/create"
-            className="px-6 py-3 bg-gradient-to-r from-secondary to-primary text-white font-bold rounded-xl shadow-lg shadow-purple-900/20 hover:shadow-purple-900/40 transition-all inline-flex items-center gap-2"
+            className="px-8 py-4 bg-white text-black font-black rounded-2xl shadow-xl shadow-primary/10 hover:shadow-primary/30 hover:bg-primary transition-all inline-flex items-center gap-2 group"
           >
-            <Plus className="w-4 h-4" /> Launch New Quest
+            <Zap className="w-5 h-5 fill-current" /> Launch New Mission
           </Link>
         </GlassCard>
       ) : (

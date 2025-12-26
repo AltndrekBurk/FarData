@@ -6,7 +6,8 @@ import Link from 'next/link';
 import { v4 as uuidv4 } from 'uuid';
 import { useAccount, useConnect } from 'wagmi';
 import { coinbaseWallet } from 'wagmi/connectors';
-import { ArrowLeft, Wallet, Plus, Trash2, Settings, List, Coins, Users } from 'lucide-react';
+import { ArrowLeft, Wallet, Plus, Trash2, Settings, List, Coins, Users, Zap, ChevronRight } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { PageLayout } from '~/components/ui/PageLayout';
 import { GlassCard } from '~/components/ui/GlassCard';
 
@@ -23,16 +24,18 @@ interface EligibilityForm {
   channelId: string;
   minChannelCasts: string;
   mustBeChannelMember: boolean;
-  // Token balance criteria (via Neynar API)
   minTokenBalance: string;
   tokenSymbol: string;
+  mustFollowFid: string;
 }
 
-export default function CreateSurveyPage() {
+export default function CreateQuestPage() {
   const router = useRouter();
   const { address, isConnected } = useAccount();
   const { connect } = useConnect();
 
+  const [step, setStep] = useState(1);
+  const totalSteps = 4;
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [poolAmount, setPoolAmount] = useState('0');
@@ -49,12 +52,15 @@ export default function CreateSurveyPage() {
     mustBeChannelMember: false,
     minTokenBalance: '',
     tokenSymbol: 'ETH',
+    mustFollowFid: '',
   });
-  const [showEligibility, setShowEligibility] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Handlers
+  const nextStep = () => setStep(s => Math.min(s + 1, totalSteps));
+  const prevStep = () => setStep(s => Math.max(s - 1, 1));
+
   const addQuestion = () => {
     setQuestions([
       ...questions,
@@ -94,6 +100,10 @@ export default function CreateSurveyPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (step < totalSteps) {
+      nextStep();
+      return;
+    }
     setError(null);
 
     if (!isConnected || !address) {
@@ -107,9 +117,8 @@ export default function CreateSurveyPage() {
     try {
       if (!title.trim()) throw new Error('Title is required');
       if (questions.some(q => !q.text.trim())) throw new Error('All questions must have text');
-      if (questions.some(q => q.options.some(o => !o.text.trim()))) throw new Error('All options must have text');
 
-      const eligibilityData: Record<string, unknown> = {};
+      const eligibilityData: Record<string, any> = {};
       const minFollowers = parseInt(eligibility.minFollowers);
       const minAccountAgeDays = parseInt(eligibility.minAccountAgeDays);
       const minCastCount = parseInt(eligibility.minCastCount);
@@ -124,10 +133,12 @@ export default function CreateSurveyPage() {
         if (minChannelCasts > 0) eligibilityData.minChannelCasts = minChannelCasts;
         if (eligibility.mustBeChannelMember) eligibilityData.mustBeChannelMember = true;
       }
-      // Token balance criteria (via Neynar API)
       if (minTokenBalance > 0 && eligibility.tokenSymbol) {
         eligibilityData.minTokenBalance = eligibility.minTokenBalance;
         eligibilityData.tokenSymbol = eligibility.tokenSymbol.toUpperCase();
+      }
+      if (eligibility.mustFollowFid && parseInt(eligibility.mustFollowFid) > 0) {
+        eligibilityData.mustFollowFid = parseInt(eligibility.mustFollowFid);
       }
 
       const response = await fetch('/api/surveys', {
@@ -153,7 +164,6 @@ export default function CreateSurveyPage() {
       });
 
       const data = await response.json();
-
       if (data.success) {
         router.push(`/dashboard/${data.data.id}`);
       } else {
@@ -170,54 +180,34 @@ export default function CreateSurveyPage() {
 
   return (
     <PageLayout maxWidth="2xl">
-      <Link
-        href="/dashboard"
-        className="text-gray-400 hover:text-white mb-6 inline-flex items-center gap-2 transition-colors hover:bg-white/5 py-2 px-3 rounded-lg border border-transparent hover:border-white/10"
-      >
-        <ArrowLeft className="w-4 h-4" /> Back to Dashboard
-      </Link>
-
-      <div className="flex items-center gap-3 mb-8">
-        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-pink-500 to-rose-600 flex items-center justify-center shadow-lg">
-          <Plus className="w-6 h-6 text-white" />
+      <div className="flex items-center gap-4 mb-8">
+        <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-primary to-secondary flex items-center justify-center shadow-[0_0_20px_rgba(0,240,255,0.3)] border border-white/20">
+          <Zap className="w-8 h-8 text-white" />
         </div>
         <div>
-          <h1 className="text-3xl font-bold text-white">
-            Draft New Quest
+          <h1 className="text-3xl font-extrabold text-white tracking-tight">
+            Launch Mission
           </h1>
-          <p className="text-gray-400 text-sm">Deploy a new precision data mission on Farcaster</p>
+          <p className="text-gray-400 text-sm">
+            Step {step} of {totalSteps}: {
+              step === 1 ? 'Mission Intel' :
+                step === 2 ? 'Reward manifest' :
+                  step === 3 ? 'Targeting profiles' : 'Mission intel'
+            }
+          </p>
         </div>
       </div>
 
-      {/* Wallet Connection Status */}
-      <GlassCard variant="default" className="mb-6 p-4 flex items-center justify-between">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center">
-            <Wallet className="w-5 h-5 text-primary" />
-          </div>
-          <div>
-            <h3 className="font-medium text-white text-sm">Wallet Connection</h3>
-            <p className="text-xs text-gray-400">
-              {isConnected
-                ? `Connected: ${address?.slice(0, 6)}...${address?.slice(-4)}`
-                : 'Required to fund quest rewards'}
-            </p>
-          </div>
-        </div>
-        {!isConnected ? (
-          <button
-            type="button"
-            onClick={() => connect({ connector: coinbaseWallet({ appName: 'FarData' }) })}
-            className="px-4 py-2 bg-primary text-black text-sm font-bold rounded-lg hover:bg-primary/90 transition-colors"
-          >
-            Connect
-          </button>
-        ) : (
-          <span className="px-3 py-1 bg-green-500/20 text-green-400 border border-green-500/30 rounded-full text-xs font-medium">
-            Connected
-          </span>
-        )}
-      </GlassCard>
+      {/* Step Indicators */}
+      <div className="flex gap-2 mb-8">
+        {Array.from({ length: totalSteps }).map((_, i) => (
+          <div
+            key={i}
+            className={`h-1.5 flex-1 rounded-full transition-all duration-500 ${i + 1 <= step ? 'bg-primary shadow-[0_0_10px_rgba(0,240,255,0.5)]' : 'bg-white/10'
+              }`}
+          />
+        ))}
+      </div>
 
       {error && (
         <GlassCard variant="glow" className="mb-6 p-4 border-red-500/30 bg-red-500/10 text-red-200">
@@ -225,363 +215,298 @@ export default function CreateSurveyPage() {
         </GlassCard>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-8">
-        {/* Basic Info */}
-        <GlassCard className="p-6 space-y-4">
-          <div className="flex items-center gap-2 mb-2">
-            <Settings className="w-5 h-5 text-primary" />
-            <h2 className="text-lg font-bold text-white">Basic Information</h2>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-300 mb-1">
-              Title *
-            </label>
-            <input
-              type="text"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className="w-full px-4 py-3 bg-black/20 border border-white/10 rounded-xl focus:ring-2 focus:ring-primary/50 focus:border-primary/50 text-white placeholder-gray-600 transition-all outline-none"
-              placeholder="Give your quest a catchy title"
-              required
-            />
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium text-gray-300 mb-1">
-              Description
-            </label>
-            <textarea
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className="w-full px-4 py-3 bg-black/20 border border-white/10 rounded-xl focus:ring-2 focus:ring-primary/50 focus:border-primary/50 text-white placeholder-gray-600 transition-all outline-none"
-              placeholder="Describe your research study (optional)"
-              rows={3}
-            />
-          </div>
-        </GlassCard>
-
-        {/* Rewards */}
-        <GlassCard className="p-6 space-y-4">
-          <div className="flex items-center gap-2 mb-2">
-            <Coins className="w-5 h-5 text-accent" />
-            <h2 className="text-lg font-bold text-white">Rewards (ETH)</h2>
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-300 mb-1">
-                Pool Amount
-              </label>
-              <input
-                type="number"
-                value={poolAmount}
-                onChange={(e) => setPoolAmount(e.target.value)}
-                className="w-full px-4 py-3 bg-black/20 border border-white/10 rounded-xl focus:ring-2 focus:ring-accent/50 focus:border-accent/50 text-white placeholder-gray-600 transition-all outline-none"
-                min="0"
-                step="0.0001"
-                required
-              />
-            </div>
-
-            <div>
-              <label className="block text-sm font-medium text-gray-300 mb-1">
-                Target Responses
-              </label>
-              <input
-                type="number"
-                value={targetResponses}
-                onChange={(e) => setTargetResponses(parseInt(e.target.value))}
-                className="w-full px-4 py-3 bg-black/20 border border-white/10 rounded-xl focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 text-white placeholder-gray-600 transition-all outline-none"
-                min="1"
-                max="10000"
-                required
-              />
-            </div>
-          </div>
-
-          <div className="p-4 bg-accent/10 border border-accent/20 rounded-xl">
-            <p className="text-sm text-accent flex justify-between items-center">
-              <span>Reward per response:</span>
-              <strong className="text-lg">{rewardPerResponse} ETH</strong>
-            </p>
-          </div>
-        </GlassCard>
-
-        {/* Eligibility Criteria */}
-        <GlassCard className="p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Users className="w-5 h-5 text-secondary" />
-              <div>
-                <h2 className="text-lg font-bold text-white">Eligibility Criteria</h2>
-                <p className="text-xs text-gray-400">Filter participants by Farcaster activity</p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowEligibility(!showEligibility)}
-              className="text-xs bg-white/5 hover:bg-white/10 px-3 py-1.5 rounded-lg text-primary border border-white/10 transition-all"
-            >
-              {showEligibility ? 'Hide Options' : 'Configure Options'}
-            </button>
-          </div>
-
-          {showEligibility && (
-            <div className="space-y-4 pt-4 border-t border-white/10 animate-in slide-in-from-top-2 fade-in">
-              {/* Profile Criteria */}
-              <div className="grid grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-xs font-medium text-gray-400 mb-1">
-                    Min Followers
-                  </label>
-                  <input
-                    type="number"
-                    value={eligibility.minFollowers}
-                    onChange={(e) => setEligibility({ ...eligibility, minFollowers: e.target.value })}
-                    className="w-full px-3 py-2 bg-black/20 border border-white/10 rounded-lg text-white text-sm focus:border-primary/50 outline-none"
-                    placeholder="0"
-                    min="0"
-                  />
+      <form onSubmit={handleSubmit} className="space-y-8 relative pb-24">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={step}
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: -20 }}
+            transition={{ duration: 0.3 }}
+          >
+            {step === 1 && (
+              <GlassCard className="p-8 space-y-6 border-primary/20 bg-primary/5">
+                <div className="flex items-center gap-3 mb-2">
+                  <div className="p-2 rounded-lg bg-primary/10">
+                    <Settings className="w-6 h-6 text-primary" />
+                  </div>
+                  <h2 className="text-xl font-bold text-white">Mission Intel</h2>
                 </div>
 
-                <div>
-                  <label className="block text-xs font-medium text-gray-400 mb-1">
-                    Min Age (Days)
-                  </label>
-                  <input
-                    type="number"
-                    value={eligibility.minAccountAgeDays}
-                    onChange={(e) => setEligibility({ ...eligibility, minAccountAgeDays: e.target.value })}
-                    className="w-full px-3 py-2 bg-black/20 border border-white/10 rounded-lg text-white text-sm focus:border-primary/50 outline-none"
-                    placeholder="0"
-                    min="0"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-gray-400 mb-1">
-                    Min Casts
-                  </label>
-                  <input
-                    type="number"
-                    value={eligibility.minCastCount}
-                    onChange={(e) => setEligibility({ ...eligibility, minCastCount: e.target.value })}
-                    className="w-full px-3 py-2 bg-black/20 border border-white/10 rounded-lg text-white text-sm focus:border-primary/50 outline-none"
-                    placeholder="0"
-                    min="0"
-                  />
-                </div>
-              </div>
-
-              {/* Channel Criteria */}
-              <div className="pt-4 border-t border-white/10">
-                <h3 className="text-sm font-medium text-white mb-3 flex items-center gap-2">
-                  📢 Channel Activity <span className="text-[10px] text-gray-500 border border-white/10 px-1.5 py-0.5 rounded ml-2">Optional</span>
-                </h3>
-
-                <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-4">
                   <div>
-                    <label className="block text-xs font-medium text-gray-400 mb-1">
-                      Channel ID
+                    <label className="block text-sm font-medium text-gray-400 mb-2 uppercase tracking-wider">
+                      Quest Title *
                     </label>
                     <input
                       type="text"
-                      value={eligibility.channelId}
-                      onChange={(e) => setEligibility({ ...eligibility, channelId: e.target.value })}
-                      className="w-full px-3 py-2 bg-black/20 border border-white/10 rounded-lg text-white text-sm focus:border-primary/50 outline-none"
-                      placeholder="e.g. base"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-medium text-gray-400 mb-1">
-                      Min Channel Casts
-                    </label>
-                    <input
-                      type="number"
-                      value={eligibility.minChannelCasts}
-                      onChange={(e) => setEligibility({ ...eligibility, minChannelCasts: e.target.value })}
-                      className="w-full px-3 py-2 bg-black/20 border border-white/10 rounded-lg text-white text-sm focus:border-primary/50 outline-none"
-                      placeholder="0"
-                      min="0"
-                      disabled={!eligibility.channelId}
-                    />
-                  </div>
-                </div>
-
-                <div className="mt-3">
-                  <label className="flex items-center gap-2 cursor-pointer group">
-                    <input
-                      type="checkbox"
-                      checked={eligibility.mustBeChannelMember}
-                      onChange={(e) => setEligibility({ ...eligibility, mustBeChannelMember: e.target.checked })}
-                      className="w-4 h-4 rounded border-gray-500 bg-transparent text-primary focus:ring-primary/50"
-                      disabled={!eligibility.channelId}
-                    />
-                    <span className="text-sm text-gray-400 group-hover:text-white transition-colors">
-                      Must be a member of the channel
-                    </span>
-                  </label>
-                </div>
-              </div>
-
-              {/* Token Balance Criteria */}
-              <div className="pt-4 border-t border-white/10">
-                <h3 className="text-sm font-medium text-white mb-3 flex items-center gap-2">
-                  💰 Token Balance <span className="text-[10px] text-gray-500 border border-white/10 px-1.5 py-0.5 rounded ml-2">Optional</span>
-                </h3>
-                <p className="text-xs text-gray-500 mb-3">
-                  Require participants to hold a minimum token balance on Base chain
-                </p>
-
-                <div className="grid grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-medium text-gray-400 mb-1">
-                      Token Symbol
-                    </label>
-                    <select
-                      value={eligibility.tokenSymbol}
-                      onChange={(e) => setEligibility({ ...eligibility, tokenSymbol: e.target.value })}
-                      className="w-full px-3 py-2 bg-black/20 border border-white/10 rounded-lg text-white text-sm focus:border-primary/50 outline-none appearance-none cursor-pointer"
-                    >
-                      <option value="ETH">ETH</option>
-                      <option value="USDC">USDC</option>
-                      <option value="DEGEN">DEGEN</option>
-                      <option value="HIGHER">HIGHER</option>
-                      <option value="BUILD">BUILD</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-medium text-gray-400 mb-1">
-                      Min Balance
-                    </label>
-                    <input
-                      type="number"
-                      value={eligibility.minTokenBalance}
-                      onChange={(e) => setEligibility({ ...eligibility, minTokenBalance: e.target.value })}
-                      className="w-full px-3 py-2 bg-black/20 border border-white/10 rounded-lg text-white text-sm focus:border-primary/50 outline-none"
-                      placeholder="0.0"
-                      min="0"
-                      step="0.0001"
-                    />
-                  </div>
-                </div>
-
-                <p className="text-[10px] text-gray-500 mt-2">
-                  ℹ️ Balance checked via Neynar API on Base network
-                </p>
-              </div>
-            </div>
-          )}
-        </GlassCard>
-
-        {/* Questions */}
-        <div className="space-y-4">
-          <div className="flex items-center justify-between px-1">
-            <h2 className="text-lg font-bold text-white flex items-center gap-2">
-              <List className="w-5 h-5 text-gray-400" /> Questions
-            </h2>
-            <button
-              type="button"
-              onClick={addQuestion}
-              className="px-4 py-2 text-xs font-bold bg-white/10 text-white rounded-lg hover:bg-white/20 transition-colors border border-white/10"
-            >
-              + Add Question
-            </button>
-          </div>
-
-          {questions.map((question, qIndex) => (
-            <GlassCard
-              key={question.id}
-              className="p-6 border-white/5 bg-white/[0.02]"
-            >
-              <div className="flex items-center justify-between mb-4">
-                <span className="text-xs font-bold uppercase tracking-wider text-primary">
-                  Question {qIndex + 1}
-                </span>
-                {questions.length > 1 && (
-                  <button
-                    type="button"
-                    onClick={() => removeQuestion(qIndex)}
-                    className="text-xs text-red-400 hover:text-red-300 flex items-center gap-1"
-                  >
-                    <Trash2 className="w-3 h-3" /> Remove
-                  </button>
-                )}
-              </div>
-
-              <div className="mb-4">
-                <input
-                  type="text"
-                  value={question.text}
-                  onChange={(e) => updateQuestionText(qIndex, e.target.value)}
-                  className="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl focus:ring-2 focus:ring-primary/50 focus:border-primary/50 text-white placeholder-gray-600 transition-all outline-none"
-                  placeholder="Enter question text"
-                  required
-                />
-              </div>
-
-              <div className="space-y-3 pl-4 border-l-2 border-white/5">
-                <label className="block text-xs font-medium text-gray-500 uppercase tracking-widest">
-                  Options
-                </label>
-
-                {question.options.map((option, oIndex) => (
-                  <div key={option.id} className="flex gap-2 group">
-                    <input
-                      type="text"
-                      value={option.text}
-                      onChange={(e) => updateOptionText(qIndex, oIndex, e.target.value)}
-                      className="flex-1 px-4 py-2 bg-black/20 border border-white/5 rounded-lg focus:ring-1 focus:ring-white/30 text-sm text-white placeholder-gray-600 outline-none transition-all"
-                      placeholder={`Option ${oIndex + 1}`}
+                      value={title}
+                      onChange={(e) => setTitle(e.target.value)}
+                      className="w-full px-5 py-4 bg-black/40 border border-white/10 rounded-2xl focus:ring-2 focus:ring-primary/50 focus:border-primary/50 text-white placeholder-gray-600 transition-all outline-none text-lg"
+                      placeholder="e.g. Farcaster User Experience Study"
                       required
                     />
-                    {question.options.length > 2 && (
-                      <button
-                        type="button"
-                        onClick={() => removeOption(qIndex, oIndex)}
-                        className="px-2 text-gray-600 hover:text-red-400 opacity-0 group-hover:opacity-100 transition-opacity"
-                      >
-                        ✕
-                      </button>
-                    )}
                   </div>
-                ))}
 
-                {question.options.length < 10 && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-400 mb-2 uppercase tracking-wider">
+                      Brief Description
+                    </label>
+                    <textarea
+                      value={description}
+                      onChange={(e) => setDescription(e.target.value)}
+                      className="w-full px-5 py-4 bg-black/40 border border-white/10 rounded-2xl focus:ring-2 focus:ring-primary/50 focus:border-primary/50 text-white placeholder-gray-600 transition-all outline-none min-h-[120px]"
+                      placeholder="What is the goal of this mission?"
+                      rows={4}
+                    />
+                  </div>
+                </div>
+              </GlassCard>
+            )}
+
+            {step === 2 && (
+              <GlassCard className="p-8 space-y-6 border-accent/20 bg-accent/5">
+                <div className="flex items-center gap-3 mb-2">
+                  <div className="p-2 rounded-lg bg-accent/10">
+                    <Coins className="w-6 h-6 text-accent" />
+                  </div>
+                  <h2 className="text-xl font-bold text-white">Reward Manifest</h2>
+                </div>
+
+                <div className="grid gap-6">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-400 mb-2 uppercase tracking-wider">
+                        Total Pool (ETH)
+                      </label>
+                      <input
+                        type="number"
+                        value={poolAmount}
+                        onChange={(e) => setPoolAmount(e.target.value)}
+                        className="w-full px-5 py-4 bg-black/40 border border-white/10 rounded-2xl focus:ring-2 focus:ring-accent/50 focus:border-accent/50 text-white transition-all outline-none text-xl font-mono"
+                        min="0"
+                        step="0.0001"
+                        required
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-400 mb-2 uppercase tracking-wider">
+                        Target Agents
+                      </label>
+                      <input
+                        type="number"
+                        value={targetResponses}
+                        onChange={(e) => setTargetResponses(parseInt(e.target.value))}
+                        className="w-full px-5 py-4 bg-black/40 border border-white/10 rounded-2xl focus:ring-2 focus:ring-blue-500/50 focus:border-blue-500/50 text-white transition-all outline-none text-xl font-mono"
+                        min="1"
+                        max="10000"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div className="p-6 bg-accent/10 border border-accent/20 rounded-2xl shadow-inner">
+                    <div className="flex justify-between items-center text-accent">
+                      <span className="text-sm font-bold uppercase tracking-widest">Payout per Agent:</span>
+                      <strong className="text-2xl font-mono">{rewardPerResponse} ETH</strong>
+                    </div>
+                  </div>
+                </div>
+              </GlassCard>
+            )}
+
+            {step === 3 && (
+              <GlassCard className="p-8 space-y-6 border-secondary/20 bg-secondary/5">
+                <div className="flex items-center gap-3 mb-2">
+                  <div className="p-2 rounded-lg bg-secondary/10">
+                    <Users className="w-6 h-6 text-secondary" />
+                  </div>
+                  <h2 className="text-xl font-bold text-white">Targeting Profiles</h2>
+                </div>
+
+                <div className="space-y-6">
+                  <div className="grid grid-cols-3 gap-4">
+                    <div className="space-y-2">
+                      <label className="block text-[10px] font-bold text-gray-500 uppercase">Min Followers</label>
+                      <input
+                        type="number"
+                        value={eligibility.minFollowers}
+                        onChange={(e) => setEligibility({ ...eligibility, minFollowers: e.target.value })}
+                        className="w-full px-3 py-3 bg-black/40 border border-white/10 rounded-xl text-white outline-none focus:border-secondary/50"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="block text-[10px] font-bold text-gray-500 uppercase">Min Age (Days)</label>
+                      <input
+                        type="number"
+                        value={eligibility.minAccountAgeDays}
+                        onChange={(e) => setEligibility({ ...eligibility, minAccountAgeDays: e.target.value })}
+                        className="w-full px-3 py-3 bg-black/40 border border-white/10 rounded-xl text-white outline-none focus:border-secondary/50"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="block text-[10px] font-bold text-gray-500 uppercase">Min Casts</label>
+                      <input
+                        type="number"
+                        value={eligibility.minCastCount}
+                        onChange={(e) => setEligibility({ ...eligibility, minCastCount: e.target.value })}
+                        className="w-full px-3 py-3 bg-black/40 border border-white/10 rounded-xl text-white outline-none focus:border-secondary/50"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="pt-4 border-t border-white/5 space-y-4">
+                    <div className="flex items-center gap-2">
+                      <div className="w-1.5 h-6 bg-secondary rounded-full" />
+                      <h3 className="text-sm font-bold uppercase tracking-wider text-white">Advanced Constraints</h3>
+                    </div>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-xs font-medium text-gray-500 mb-2">Channel ID</label>
+                        <input
+                          type="text"
+                          value={eligibility.channelId}
+                          onChange={(e) => setEligibility({ ...eligibility, channelId: e.target.value })}
+                          className="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl text-white"
+                          placeholder="e.g. base"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-gray-500 mb-2">Must Follow FID</label>
+                        <input
+                          type="number"
+                          value={eligibility.mustFollowFid}
+                          onChange={(e) => setEligibility({ ...eligibility, mustFollowFid: e.target.value })}
+                          className="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl text-white"
+                          placeholder="9152"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </GlassCard>
+            )}
+
+            {step === 4 && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="text-xl font-bold text-white flex items-center gap-2">
+                    <List className="w-6 h-6 text-gray-400" /> Mission Intel
+                  </h2>
                   <button
                     type="button"
-                    onClick={() => addOption(qIndex)}
-                    className="text-xs text-gray-400 hover:text-white mt-2 flex items-center gap-1 transition-colors"
+                    onClick={addQuestion}
+                    className="px-5 py-2.5 text-sm font-bold bg-white text-black rounded-xl hover:bg-primary transition-all shadow-[0_0_20px_rgba(255,255,255,0.1)]"
                   >
-                    + Add Option
+                    + Add Intel Step
                   </button>
-                )}
-              </div>
-            </GlassCard>
-          ))}
-        </div>
+                </div>
 
-        {/* Submit */}
-        <div className="pt-6 flex gap-4">
-          <Link
-            href="/dashboard"
-            className="flex-1 py-4 text-center text-gray-400 bg-white/5 rounded-xl hover:bg-white/10 transition-colors font-medium"
-          >
-            Cancel
-          </Link>
-          <button
-            type="submit"
-            disabled={isSubmitting}
-            className={`flex-1 py-4 rounded-xl font-bold text-lg transition-all shadow-xl ${isSubmitting
-              ? 'bg-gray-800 text-gray-500 cursor-not-allowed'
-              : 'bg-gradient-to-r from-primary to-secondary text-white hover:shadow-primary/25 hover:scale-[1.01]'
-              }`}
-          >
-            {isSubmitting ? 'Deploying...' : 'Deploy Quest'}
-          </button>
+                {questions.map((question, qIndex) => (
+                  <GlassCard
+                    key={question.id}
+                    className="p-8 border-white/10 bg-white/[0.03] relative overflow-hidden group/card"
+                  >
+                    <div className="absolute top-0 right-0 p-4 opacity-0 group-hover/card:opacity-100 transition-opacity">
+                      {questions.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() => removeQuestion(qIndex)}
+                          className="p-2 text-red-400 hover:bg-red-400/10 rounded-full"
+                        >
+                          <Trash2 className="w-5 h-5" />
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="mb-6">
+                      <span className="text-[10px] font-black uppercase text-primary/60 tracking-[0.2em] mb-3 block">
+                        Step {qIndex + 1} Question
+                      </span>
+                      <input
+                        type="text"
+                        value={question.text}
+                        onChange={(e) => updateQuestionText(qIndex, e.target.value)}
+                        className="w-full px-0 py-2 bg-transparent border-b border-white/20 focus:border-primary text-xl font-medium text-white outline-none transition-all"
+                        placeholder="What information do you need?"
+                        required
+                      />
+                    </div>
+
+                    <div className="space-y-3">
+                      {question.options.map((option, oIndex) => (
+                        <div key={option.id} className="flex gap-4 items-center group/option">
+                          <div className="w-2 h-2 rounded-full bg-white/20 group-hover/option:bg-primary transition-colors" />
+                          <input
+                            type="text"
+                            value={option.text}
+                            onChange={(e) => updateOptionText(qIndex, oIndex, e.target.value)}
+                            className="flex-1 px-4 py-2.5 bg-black/40 border border-white/5 rounded-xl text-white outline-none focus:border-white/20 transition-all"
+                            placeholder={`Response Option ${oIndex + 1}`}
+                            required
+                          />
+                          {question.options.length > 2 && (
+                            <button
+                              type="button"
+                              onClick={() => removeOption(qIndex, oIndex)}
+                              className="text-gray-500 hover:text-white"
+                            >
+                              ✕
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                      {question.options.length < 10 && (
+                        <button
+                          type="button"
+                          onClick={() => addOption(qIndex)}
+                          className="text-xs text-primary/60 hover:text-primary mt-2 font-bold uppercase tracking-wider transition-colors ml-6"
+                        >
+                          + Add Response
+                        </button>
+                      )}
+                    </div>
+                  </GlassCard>
+                ))}
+              </div>
+            )}
+          </motion.div>
+        </AnimatePresence>
+
+        {/* Wizard Controls */}
+        <div className="fixed bottom-0 left-0 right-0 p-4 bg-background/80 backdrop-blur-xl border-t border-white/10 z-50">
+          <div className="max-w-2xl mx-auto flex gap-4">
+            {step > 1 ? (
+              <button
+                type="button"
+                onClick={prevStep}
+                className="flex-1 py-4 text-center text-white bg-white/5 rounded-2xl hover:bg-white/10 transition-colors font-bold border border-white/10"
+              >
+                Back
+              </button>
+            ) : (
+              <Link
+                href="/dashboard"
+                className="flex-1 py-4 text-center text-gray-400 bg-white/5 rounded-2xl hover:bg-white/10 transition-colors font-medium border border-transparent"
+              >
+                Cancel
+              </Link>
+            )}
+
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className={`flex-[2] py-4 rounded-2xl font-black text-lg transition-all shadow-xl flex items-center justify-center gap-2 ${isSubmitting
+                ? 'bg-gray-800 text-gray-500 cursor-not-allowed'
+                : 'bg-white text-black hover:bg-primary hover:text-black hover:shadow-primary/40'
+                }`}
+            >
+              {isSubmitting ? 'Deploying...' : (step === totalSteps ? 'Launch Mission' : 'Continue')}
+              {step < totalSteps && <ChevronRight className="w-6 h-6" />}
+              {step === totalSteps && !isSubmitting && <Zap className="w-5 h-5 fill-current" />}
+            </button>
+          </div>
         </div>
       </form>
     </PageLayout>

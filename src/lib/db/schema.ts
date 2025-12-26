@@ -48,16 +48,19 @@ export const EligibilityCriteriaSchema = z.object({
   minFollowers: z.number().int().min(0).optional(),
   minAccountAgeDays: z.number().int().min(0).optional(),
   minCastCount: z.number().int().min(0).optional(),
-  
+
   // Channel activity criteria (per docs/llms-full.txt: use client context for personalization)
   channelId: z.string().min(1).optional(), // Farcaster channel ID (e.g., "base", "farcaster")
   minChannelCasts: z.number().int().min(0).optional(), // Min casts in the channel
   mustBeChannelMember: z.boolean().optional(), // Must be a member/follower of the channel
-  
+
   // Token balance criteria (via Neynar API - Base chain)
   // Per docs.neynar.com: fetchUserBalance endpoint
   minTokenBalance: z.string().optional(), // Minimum token amount (e.g., "0.1")
   tokenSymbol: z.string().optional(), // Token symbol (e.g., "ETH", "USDC")
+
+  // Follow criteria
+  mustFollowFid: z.number().int().min(1).optional(), // FID that the user must follow
 });
 
 export type EligibilityCriteria = z.infer<typeof EligibilityCriteriaSchema>;

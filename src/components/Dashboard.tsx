@@ -93,15 +93,15 @@ export function Dashboard({ pfpUrl, displayName, fid, address, isInMiniApp, isCo
                     <button
                         onClick={() => setActiveTab('researcher')}
                         className={`flex-1 py-2.5 rounded-lg text-sm font-semibold transition-all relative overflow-hidden ${activeTab === 'researcher'
-                            ? 'text-white shadow-lg'
+                            ? 'text-white'
                             : 'text-gray-400 hover:text-white'
                             }`}
                     >
                         {activeTab === 'researcher' && (
-                            <div className="absolute inset-0 bg-gradient-to-r from-secondary to-primary opacity-80" />
+                            <div className="absolute inset-0 bg-gradient-to-r from-primary to-secondary opacity-90 shadow-[0_0_20px_rgba(0,240,255,0.4)]" />
                         )}
                         <span className="relative z-10 flex items-center justify-center gap-2">
-                            <Microscope className="w-4 h-4" /> Quest Builder
+                            <Zap className="w-4 h-4" /> Quest HQ
                         </span>
                     </button>
                 </div>
@@ -146,35 +146,37 @@ export function Dashboard({ pfpUrl, displayName, fid, address, isInMiniApp, isCo
                         </>
                     ) : (
                         <>
-                            <Link href="/dashboard" className="block">
-                                <GlassCard hoverEffect className="p-5 group">
-                                    <div className="flex items-center gap-4">
-                                        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-secondary to-purple-600 flex items-center justify-center text-white shadow-lg group-hover:scale-110 transition-transform">
-                                            <BarChart className="w-6 h-6" />
+                            <Link href="/dashboard" className="block outline-none">
+                                <GlassCard hoverEffect className="p-6 group relative border-primary/20 bg-primary/5 hover:border-primary/40 transition-all duration-500">
+                                    <div className="absolute -inset-0.5 bg-gradient-to-r from-primary to-secondary opacity-0 group-hover:opacity-10 rounded-2xl blur transition duration-500" />
+                                    <div className="flex items-center gap-5 relative z-10">
+                                        <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-primary/20 to-secondary/20 border border-primary/30 flex items-center justify-center text-primary shadow-[0_0_15px_rgba(0,240,255,0.2)] group-hover:shadow-[0_0_25px_rgba(0,240,255,0.4)] group-hover:scale-105 transition-all">
+                                            <BarChart className="w-7 h-7" />
                                         </div>
                                         <div className="flex-1">
-                                            <h3 className="text-lg font-bold text-white mb-1 group-hover:text-secondary transition-colors">Survey Dashboard</h3>
-                                            <p className="text-gray-400 text-xs">Manage your research assets</p>
+                                            <h3 className="text-xl font-bold text-white mb-1 group-hover:text-primary transition-colors">Mission Control</h3>
+                                            <p className="text-gray-400 text-sm">Track your active missions</p>
                                         </div>
-                                        <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center group-hover:bg-secondary group-hover:text-white transition-all">
-                                            <ChevronRight className="w-5 h-5" />
+                                        <div className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center group-hover:bg-primary group-hover:text-black transition-all shadow-inner">
+                                            <ChevronRight className="w-6 h-6" />
                                         </div>
                                     </div>
                                 </GlassCard>
                             </Link>
 
-                            <Link href="/dashboard/create" className="block">
-                                <GlassCard hoverEffect className="p-5 group">
-                                    <div className="flex items-center gap-4">
-                                        <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-pink-500 to-rose-500 flex items-center justify-center text-white shadow-lg group-hover:scale-110 transition-transform">
-                                            <Plus className="w-6 h-6" />
+                            <Link href="/dashboard/create" className="block outline-none">
+                                <GlassCard hoverEffect className="p-6 group relative border-secondary/20 bg-secondary/5 hover:border-secondary/40 transition-all duration-500">
+                                    <div className="absolute -inset-0.5 bg-gradient-to-r from-secondary to-pink-500 opacity-0 group-hover:opacity-10 rounded-2xl blur transition duration-500" />
+                                    <div className="flex items-center gap-5 relative z-10">
+                                        <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-secondary/20 to-pink-500/20 border border-secondary/30 flex items-center justify-center text-secondary shadow-[0_0_15px_rgba(138,43,226,0.2)] group-hover:shadow-[0_0_25px_rgba(138,43,226,0.4)] group-hover:scale-105 transition-all">
+                                            <Plus className="w-7 h-7" />
                                         </div>
                                         <div className="flex-1">
-                                            <h3 className="text-lg font-bold text-white mb-1 group-hover:text-pink-400 transition-colors">New Survey</h3>
-                                            <p className="text-gray-400 text-xs">Deploy the source of truth</p>
+                                            <h3 className="text-xl font-bold text-white mb-1 group-hover:text-secondary transition-colors">Launch New Quest</h3>
+                                            <p className="text-gray-400 text-sm">Start a new data mission</p>
                                         </div>
-                                        <div className="w-8 h-8 rounded-full bg-white/5 flex items-center justify-center group-hover:bg-pink-500 group-hover:text-white transition-all">
-                                            <ChevronRight className="w-5 h-5" />
+                                        <div className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center group-hover:bg-secondary group-hover:text-white transition-all shadow-inner">
+                                            <ChevronRight className="w-6 h-6" />
                                         </div>
                                     </div>
                                 </GlassCard>
