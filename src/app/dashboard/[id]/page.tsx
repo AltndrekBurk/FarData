@@ -91,8 +91,10 @@ export default function SurveyAnalyticsPage() {
 
       if (analyticsData.success) {
         setAnalytics(analyticsData.data);
-      } else if (analyticsData.error) {
-        setError(analyticsData.error);
+      } else {
+        // Analytics errors are non-blocking for DRAFT/PENDING_PAYMENT surveys
+        // Only log to console, don't set error state
+        console.log('[Dashboard] Analytics not available:', analyticsData.error);
       }
     } catch (_err) {
       setError('Failed to load data');
