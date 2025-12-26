@@ -9,8 +9,8 @@
 
 import { v4 as uuidv4 } from 'uuid';
 import { put, list, del } from '@vercel/blob';
-import { 
-  SurveyResponse, 
+import {
+  SurveyResponse,
   Answer,
   QuestionAnalytics,
   SurveyAnalytics,
@@ -49,21 +49,21 @@ async function loadResponsesFromBlob(): Promise<Map<string, SurveyResponse>> {
   try {
     const { blobs } = await list({ prefix: 'data/' });
     const responseBlob = blobs.find(b => b.pathname === RESPONSES_FILE);
-    
+
     if (!responseBlob) {
       return new Map();
     }
 
     const response = await fetch(responseBlob.url);
     const data = await response.json();
-    
+
     const responses = new Map<string, SurveyResponse>();
     for (const [id, resp] of Object.entries(data)) {
       const r = resp as SurveyResponse;
       r.submittedAt = new Date(r.submittedAt);
       responses.set(id, r);
     }
-    
+
     return responses;
   } catch (error) {
     console.error('[Blob] Error loading responses:', error);
@@ -96,7 +96,7 @@ async function saveResponsesToBlob(responses: Map<string, SurveyResponse>): Prom
       access: 'public',
       addRandomSuffix: false,
     });
-    
+
     console.log('[Blob] Responses saved successfully');
   } catch (error) {
     console.error('[Blob] Error saving responses:', error);
@@ -150,21 +150,21 @@ export async function createResponse(
   if (survey.status !== 'ACTIVE') {
     throw new Error('Survey is not active');
   }
-  
+
   // Validate answers
   const questionIds = new Set(survey.questions.map(q => q.id));
   const answeredIds = new Set(answers.map(a => a.questionId));
-  
+
   if (questionIds.size !== answeredIds.size) {
     throw new Error('All questions must be answered');
   }
-  
+
   for (const qId of questionIds) {
     if (!answeredIds.has(qId)) {
       throw new Error(`Question ${qId} not answered`);
     }
   }
-  
+
   for (const answer of answers) {
     const question = survey.questions.find(q => q.id === answer.questionId);
     if (!question) {
@@ -175,9 +175,9 @@ export async function createResponse(
       throw new Error(`Option ${answer.selectedOptionId} not found`);
     }
   }
-  
+
   const responses = await getResponsesMap();
-  
+
   const response: SurveyResponse = {
     id: uuidv4(),
     surveyId,
@@ -186,14 +186,14 @@ export async function createResponse(
     payoutAmount,
     submittedAt: new Date(),
   };
-  
+
   responses.set(response.id, response);
   await updateResponsesMap(responses);
-  
+
   console.log(`[Storage] Response created: ${response.id} (Blob: ${isBlobConfigured()})`);
-  
+
   await incrementResponseCount(surveyId);
-  
+
   return response;
 }
 
@@ -217,17 +217,17 @@ export async function getResponsesBySurvey(surveyId: string): Promise<SurveyResp
  * Mark response as paid.
  */
 export async function markResponsePaid(
-  id: string, 
-  txHash: string, 
+  id: string,
+  txHash: string,
   amount: string
 ): Promise<SurveyResponse | null> {
   const responses = await getResponsesMap();
   const response = responses.get(id);
   if (!response) return null;
-  
+
   response.payoutTxHash = txHash;
   response.payoutAmount = amount;
-  
+
   responses.set(id, response);
   await updateResponsesMap(responses);
   return response;
@@ -240,41 +240,43 @@ export async function markResponsePaid(
 export async function getSurveyAnalytics(surveyId: string): Promise<SurveyAnalytics | null> {
   const survey = await getSurvey(surveyId);
   if (!survey) return null;
-  
+
   const surveyResponses = await getResponsesBySurvey(surveyId);
-  
+
   const questionStats: QuestionAnalytics[] = survey.questions.map(question => {
     const optionDistribution: Record<string, number> = {};
-    
+
     for (const option of question.options) {
       optionDistribution[option.id] = 0;
     }
-    
+
     for (const response of surveyResponses) {
       const answer = response.answers.find(a => a.questionId === question.id);
       if (answer) {
-        optionDistribution[answer.selectedOptionId] = 
+        optionDistribution[answer.selectedOptionId] =
           (optionDistribution[answer.selectedOptionId] || 0) + 1;
       }
     }
-    
+
     return {
       questionId: question.id,
       questionText: question.text,
       optionDistribution,
     };
   });
-  
+
   const participantQuality: ParticipantQualityStats = {
     eligibilityCriteria: survey.eligibility || null,
     totalParticipants: surveyResponses.length,
     channelId: survey.eligibility?.channelId,
   };
-  
+
+  // Always return a valid analytics object, even if empty
+  // This allows PENDING_PAYMENT and DRAFT surveys to load without 404 errors
   return {
     surveyId,
     responseCount: surveyResponses.length,
-    completionRate: surveyResponses.length / survey.targetResponses,
+    completionRate: survey.targetResponses > 0 ? surveyResponses.length / survey.targetResponses : 0,
     questionStats,
     participantQuality,
   };
