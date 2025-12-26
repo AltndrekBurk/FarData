@@ -43,7 +43,7 @@ export async function GET(
       return NextResponse.json(
         {
           success: false,
-          error: 'Survey not found',
+          error: 'Quest not found',
         },
         { status: 404 }
       );
@@ -102,11 +102,36 @@ export async function PATCH(
     }
     
     const { action } = parseResult.data;
+    
+    // First, verify survey exists
+    const existingSurvey = await getSurvey(id);
+    if (!existingSurvey) {
+      console.error(`[PATCH /api/surveys/${id}] Survey not found for action: ${action}`);
+      return NextResponse.json(
+        {
+          success: false,
+          error: `Quest not found (ID: ${id})`,
+        },
+        { status: 404 }
+      );
+    }
+    
     let survey: Survey | null = null;
     
     switch (action) {
       case 'submitForPayment':
-        survey = await submitForPayment(id);
+        try {
+          survey = await submitForPayment(id);
+        } catch (error) {
+          console.error(`[PATCH /api/surveys/${id}] submitForPayment error:`, error);
+          return NextResponse.json(
+            {
+              success: false,
+              error: error instanceof Error ? error.message : 'Failed to submit for payment',
+            },
+            { status: 400 }
+          );
+        }
         break;
         
       case 'close':
@@ -115,40 +140,55 @@ export async function PATCH(
         
       case 'activateFreeSurvey':
         // For 0 ETH pool surveys - activate directly without payment
-        const currentSurvey = await getSurvey(id);
-        if (!currentSurvey) {
-          return NextResponse.json(
-            { success: false, error: 'Survey not found' },
-            { status: 404 }
-          );
-        }
-        
         // Verify pool amount is 0
-        const poolAmount = parseFloat(currentSurvey.poolAmount);
+        const poolAmount = parseFloat(existingSurvey.poolAmount);
         if (poolAmount !== 0) {
           return NextResponse.json(
-            { success: false, error: 'Survey has non-zero pool amount. Use funding flow.' },
+            { success: false, error: 'Quest has non-zero pool amount. Use funding flow.' },
             { status: 400 }
           );
         }
         
         // Move through states: DRAFT -> PENDING_PAYMENT -> ACTIVE
-        if (currentSurvey.status === SurveyStatus.DRAFT) {
-          await submitForPayment(id);
+        if (existingSurvey.status === SurveyStatus.DRAFT) {
+          try {
+            await submitForPayment(id);
+          } catch (error) {
+            console.error(`[PATCH /api/surveys/${id}] submitForPayment in activateFreeSurvey error:`, error);
+            return NextResponse.json(
+              {
+                success: false,
+                error: error instanceof Error ? error.message : 'Failed to submit for payment',
+              },
+              { status: 400 }
+            );
+          }
         }
         
         // Activate with a marker for free surveys (no actual tx)
-        survey = await activateSurvey(id, 'FREE_SURVEY_NO_PAYMENT');
+        try {
+          survey = await activateSurvey(id, 'FREE_SURVEY_NO_PAYMENT');
+        } catch (error) {
+          console.error(`[PATCH /api/surveys/${id}] activateSurvey error:`, error);
+          return NextResponse.json(
+            {
+              success: false,
+              error: error instanceof Error ? error.message : 'Failed to activate quest',
+            },
+            { status: 400 }
+          );
+        }
         break;
     }
     
     if (!survey) {
+      console.error(`[PATCH /api/surveys/${id}] Survey is null after action: ${action}`);
       return NextResponse.json(
         {
           success: false,
-          error: 'Survey not found',
+          error: `Failed to update quest (ID: ${id})`,
         },
-        { status: 404 }
+        { status: 500 }
       );
     }
     
