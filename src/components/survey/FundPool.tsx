@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useMemo } from 'react';
+import { useAccount } from 'wagmi';
 import { Survey } from '~/lib/db/schema';
 import { GlassCard } from '~/components/ui/GlassCard';
 import {
@@ -21,8 +22,14 @@ interface FundPoolProps {
 /**
  * Pool funding component using OnchainKit Transaction.
  * Company uses this to fund the survey pool on Base Sepolia testnet.
+ * 
+ * Per docs/llms-full.txt:
+ * - Mini App içinde wallet otomatik bağlanıyor (MiniKitProvider autoConnect={true})
+ * - Transaction yapmadan önce wallet bağlantısını kontrol ediyoruz
+ * - OnchainKit Transaction component wallet'ı otomatik yönetiyor
  */
 export function FundPool({ survey, onFunded }: FundPoolProps) {
+  const { address, isConnected } = useAccount();
   const [txError, setTxError] = useState<string | null>(null);
 
   // Memoize calldata preparation to avoid re-runs and render-phase errors
@@ -170,7 +177,14 @@ export function FundPool({ survey, onFunded }: FundPoolProps) {
         </p>
       )}
 
-      {calls.length > 0 && !preparationError ? (
+      {!isConnected ? (
+        <div className="p-4 bg-yellow-500/10 border border-yellow-500/20 rounded-lg">
+          <p className="text-yellow-200 text-sm font-medium mb-1">Wallet Not Connected</p>
+          <p className="text-yellow-300/80 text-xs">
+            Please connect your wallet to fund the quest pool. In Mini App, wallet should connect automatically.
+          </p>
+        </div>
+      ) : calls.length > 0 && !preparationError ? (
         <Transaction
           chainId={baseSepolia.id}
           calls={calls}
