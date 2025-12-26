@@ -1,11 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { useAccount, useConnect } from 'wagmi';
 import { coinbaseWallet } from 'wagmi/connectors';
-import { ArrowLeft, Users, CheckCircle, AlertCircle, BarChart as BarChartIcon, Sparkles, Target, ShieldCheck, Network, Lock } from 'lucide-react';
+import { ArrowLeft, Users, CheckCircle, AlertCircle } from 'lucide-react';
 import { Survey, SurveyAnalytics, SurveyStatus } from '~/lib/db/schema';
 import { SurveyStats } from '~/components/dashboard/SurveyStats';
 import { QuestionStats } from '~/components/dashboard/QuestionStats';
@@ -54,7 +54,7 @@ export default function SurveyAnalyticsPage() {
     return lines.join('\n');
   };
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     if (!address) {
       setLoading(false);
       return;
@@ -99,13 +99,13 @@ export default function SurveyAnalyticsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [surveyId, address]);
 
   useEffect(() => {
     if (isConnected && address) {
       fetchData();
     }
-  }, [surveyId, isConnected, address]);
+  }, [surveyId, isConnected, address, fetchData]);
 
   const handleFunded = async (txHash: string) => {
     try {

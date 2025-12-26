@@ -27,6 +27,7 @@ interface EligibilityForm {
   minTokenBalance: string;
   tokenSymbol: string;
   mustFollowFid: string;
+  minFollowDurationDays: string;
 }
 
 export default function CreateQuestPage() {
@@ -53,6 +54,7 @@ export default function CreateQuestPage() {
     minTokenBalance: '',
     tokenSymbol: 'ETH',
     mustFollowFid: '',
+    minFollowDurationDays: '',
   });
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -139,6 +141,9 @@ export default function CreateQuestPage() {
       }
       if (eligibility.mustFollowFid && parseInt(eligibility.mustFollowFid) > 0) {
         eligibilityData.mustFollowFid = parseInt(eligibility.mustFollowFid);
+        if (eligibility.minFollowDurationDays && parseInt(eligibility.minFollowDurationDays) > 0) {
+          eligibilityData.minFollowDurationDays = parseInt(eligibility.minFollowDurationDays);
+        }
       }
 
       const response = await fetch('/api/surveys', {
@@ -382,6 +387,22 @@ export default function CreateQuestPage() {
                           placeholder="9152"
                         />
                       </div>
+                      {eligibility.mustFollowFid && (
+                        <div>
+                          <label className="block text-xs font-medium text-gray-500 mb-2">Min Follow Duration (Days)</label>
+                          <input
+                            type="number"
+                            min="0"
+                            value={eligibility.minFollowDurationDays}
+                            onChange={(e) => setEligibility({ ...eligibility, minFollowDurationDays: e.target.value })}
+                            className="w-full px-4 py-3 bg-black/40 border border-white/10 rounded-xl text-white"
+                            placeholder="0"
+                          />
+                          <p className="text-xs text-gray-600 mt-1">
+                            Minimum days since user started following FID {eligibility.mustFollowFid}
+                          </p>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>

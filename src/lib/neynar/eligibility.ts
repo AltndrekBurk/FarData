@@ -319,7 +319,7 @@ export async function checkEligibility(
       }
     }
 
-    // Follower checks
+    // Follower checks with duration
     if (criteria.mustFollowFid) {
       tempFollowData = await fetchFollowStatusForEligibility(fid, criteria.mustFollowFid);
 
@@ -332,6 +332,28 @@ export async function checkEligibility(
           eligible: false,
           reason: `You must follow FID ${criteria.mustFollowFid} to participate`
         };
+      }
+
+      // Check follow duration if required
+      if (criteria.minFollowDurationDays !== undefined && criteria.minFollowDurationDays > 0) {
+        if (!tempFollowData.followStartedAt) {
+          // If we can't determine follow start date, fail the check
+          return {
+            eligible: false,
+            reason: `Unable to verify follow duration for FID ${criteria.mustFollowFid}`
+          };
+        }
+
+        const followDurationDays = Math.floor(
+          (Date.now() - tempFollowData.followStartedAt.getTime()) / (1000 * 60 * 60 * 24)
+        );
+
+        if (followDurationDays < criteria.minFollowDurationDays) {
+          return {
+            eligible: false,
+            reason: `You must have followed FID ${criteria.mustFollowFid} for at least ${criteria.minFollowDurationDays} days (you've been following for ${followDurationDays} days)`
+          };
+        }
       }
     }
 
@@ -661,6 +683,7 @@ async function createParticipationHash(fid: number, surveyId: string): Promise<s
 
 /**
  * Check if a user follows a target FID using Neynar.
+ * Also attempts to get follow start timestamp if available.
  * 
  * @param fid - The user's FID
  * @param targetFid - The FID to check if the user follows
@@ -698,10 +721,61 @@ async function fetchFollowStatusForEligibility(
     }
 
     const targetUser = data.users[0];
+    const isFollowing = !!targetUser.viewer_context?.following;
 
-    // Neynar returns viewer_context.following as true if viewer_fid follows the user
+    // Try to get follow start timestamp from viewer_context
+    // Note: Neynar API may not always provide this, so it's optional
+    let followStartedAt: Date | undefined;
+    if (isFollowing && targetUser.viewer_context?.followed_at) {
+      // Parse follow timestamp (likely Unix timestamp in seconds)
+      const timestamp = typeof targetUser.viewer_context.followed_at === 'number'
+        ? targetUser.viewer_context.followed_at
+        : parseInt(String(targetUser.viewer_context.followed_at), 10);
+      // Check if it's already in milliseconds
+      if (timestamp > 1000000000000) {
+        followStartedAt = new Date(timestamp);
+      } else {
+        followStartedAt = new Date(timestamp * 1000);
+      }
+    }
+
+    // Alternative: Try fetching from follow list endpoint if available
+    // This is a fallback if viewer_context doesn't have followed_at
+    if (isFollowing && !followStartedAt) {
+      try {
+        const followListResponse = await fetch(
+          `https://api.neynar.com/v2/farcaster/user/following?fid=${fid}&limit=1&target_fid=${targetFid}`,
+          {
+            headers: buildNeynarHeaders(apiKey),
+          }
+        );
+
+        if (followListResponse.ok) {
+          const followListData = await followListResponse.json();
+          // Check if follow list has timestamp info
+          if (followListData.result?.following && followListData.result.following.length > 0) {
+            const followEntry = followListData.result.following[0];
+            if (followEntry.created_at) {
+              const timestamp = typeof followEntry.created_at === 'number'
+                ? followEntry.created_at
+                : parseInt(String(followEntry.created_at), 10);
+              if (timestamp > 1000000000000) {
+                followStartedAt = new Date(timestamp);
+              } else {
+                followStartedAt = new Date(timestamp * 1000);
+              }
+            }
+          }
+        }
+      } catch (error) {
+        // Silently fail - follow duration is optional
+        console.debug('Could not fetch follow timestamp:', error);
+      }
+    }
+
     return {
-      isFollowing: !!targetUser.viewer_context?.following
+      isFollowing,
+      followStartedAt,
     };
 
   } catch (error) {

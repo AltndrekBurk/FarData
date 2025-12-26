@@ -61,6 +61,7 @@ export const EligibilityCriteriaSchema = z.object({
 
   // Follow criteria
   mustFollowFid: z.number().int().min(1).optional(), // FID that the user must follow
+  minFollowDurationDays: z.number().int().min(0).optional(), // Minimum days since following started
 });
 
 export type EligibilityCriteria = z.infer<typeof EligibilityCriteriaSchema>;
