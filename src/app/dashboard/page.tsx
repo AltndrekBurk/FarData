@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAccount, useConnect } from 'wagmi';
 import { coinbaseWallet } from 'wagmi/connectors';
-import { Plus, Home, BarChart, Lock, Zap, Target } from 'lucide-react';
+import { Plus, Home, Lock, Zap, Target } from 'lucide-react';
 import { Survey } from '~/lib/db/schema';
 import { SurveyCard } from '~/components/survey/SurveyCard';
 import { PageLayout } from '~/components/ui/PageLayout';

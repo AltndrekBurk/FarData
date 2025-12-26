@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { v4 as uuidv4 } from 'uuid';
 import { useAccount, useConnect } from 'wagmi';
 import { coinbaseWallet } from 'wagmi/connectors';
-import { ArrowLeft, Wallet, Plus, Trash2, Settings, List, Coins, Users, Zap, ChevronRight } from 'lucide-react';
+import { Trash2, Settings, List, Coins, Users, Zap, ChevronRight } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { PageLayout } from '~/components/ui/PageLayout';
 import { GlassCard } from '~/components/ui/GlassCard';
