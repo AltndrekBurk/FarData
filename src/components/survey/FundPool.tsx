@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useMemo } from 'react';
 import { Survey } from '~/lib/db/schema';
 import { GlassCard } from '~/components/ui/GlassCard';
 import {
@@ -21,74 +21,65 @@ interface FundPoolProps {
 /**
  * Pool funding component using OnchainKit Transaction.
  * Company uses this to fund the survey pool on Base Sepolia testnet.
- * 
- * Calls SurveyPool.createPool() to:
- * 1. Create a pool mapping for this survey
- * 2. Deposit ETH for participant rewards
- * 
- * NOTE: Currently using Base Sepolia for testing
  */
 export function FundPool({ survey, onFunded }: FundPoolProps) {
-  const [error, setError] = useState<string | null>(null);
-  const [debugInfo, setDebugInfo] = useState<string | null>(null);
+  const [txError, setTxError] = useState<string | null>(null);
 
-  // Validate inputs before creating calldata
+  // Memoize calldata preparation to avoid re-runs and render-phase errors
+  const { calls, preparationError, debugInfo } = useMemo(() => {
+    try {
+      const poolAmount = parseFloat(survey.poolAmount);
+      // Basic validation
+      if (isNaN(poolAmount) || poolAmount <= 0) {
+        throw new Error('Invalid pool amount');
+      }
+
+      const calldata = getCreatePoolCalldata(
+        survey.id,
+        survey.targetResponses,
+        survey.poolAmount
+      );
+
+      return {
+        calls: [calldata],
+        preparationError: null,
+        debugInfo: `Survey ID: ${survey.id}, Target: ${survey.targetResponses}, Amount: ${survey.poolAmount}`
+      };
+    } catch (err: any) {
+      return {
+        calls: [],
+        preparationError: err.message || 'Failed to prepare transaction',
+        debugInfo: null
+      };
+    }
+  }, [survey.id, survey.targetResponses, survey.poolAmount]);
+
+  // Check if reward per response is too small
   const poolAmount = parseFloat(survey.poolAmount);
-  const rewardPerResponse = poolAmount / survey.targetResponses;
-
-  // Check if reward per response is too small (contract requires > 0)
-  if (rewardPerResponse <= 0) {
-    console.error('[FundPool] Invalid reward per response:', rewardPerResponse);
-  }
-
-  // Create pool call - deposits ETH and creates survey mapping
-  let poolCalldata;
-  let calls: any[] = [];
-  
-  try {
-    poolCalldata = getCreatePoolCalldata(
-      survey.id,
-      survey.targetResponses,
-      survey.poolAmount
-    );
-    
-    calls = [poolCalldata];
-    
-    // Debug info
-    if (typeof window !== 'undefined') {
-      setDebugInfo(`Survey ID: ${survey.id}, Target: ${survey.targetResponses}, Amount: ${survey.poolAmount} ETH`);
-    }
-  } catch (err) {
-    console.error('[FundPool] Error creating calldata:', err);
-    const errorMsg = err instanceof Error ? err.message : 'Unknown error';
-    if (typeof window !== 'undefined') {
-      setError(`Failed to prepare transaction: ${errorMsg}`);
-    }
-  }
+  const rewardPerResponse = survey.targetResponses > 0
+    ? poolAmount / survey.targetResponses
+    : 0;
 
   const handleSuccess = (response: { transactionReceipts: Array<{ transactionHash: string }> }) => {
     const txHash = response.transactionReceipts[0]?.transactionHash;
     if (txHash) {
       console.log('[FundPool] Transaction successful:', txHash);
-      setError(null);
-      setDebugInfo(null);
+      setTxError(null);
       onFunded(txHash);
     } else {
       console.error('[FundPool] No transaction hash in response:', response);
-      setError('Transaction succeeded but no hash received');
+      setTxError('Transaction succeeded but no hash received');
     }
   };
 
   const handleError = (err: { message?: string; code?: string; data?: any }) => {
     console.error('[FundPool] Transaction error:', err);
-    
+
     // More detailed error messages
     let errorMessage = 'Transaction failed';
-    
+
     if (err.message) {
       errorMessage = err.message;
-      
-      // Check for common contract errors
       if (err.message.includes('Pool already exists') || err.message.includes('Pool was used before')) {
         errorMessage = 'This quest pool has already been created. Please check the quest status.';
       } else if (err.message.includes('Reward too small') || err.message.includes('Must send ETH')) {
@@ -99,13 +90,11 @@ export function FundPool({ survey, onFunded }: FundPoolProps) {
         errorMessage = 'Insufficient ETH balance. Please add more ETH to your wallet.';
       }
     }
-    
-    setError(errorMessage);
+
+    setTxError(errorMessage);
   };
 
-  const rewardPerResponseDisplay = (
-    parseFloat(survey.poolAmount) / survey.targetResponses
-  ).toFixed(6);
+  const rewardPerResponseDisplay = rewardPerResponse.toFixed(6);
 
   return (
     <GlassCard className="p-6 border-white/10">
@@ -133,27 +122,39 @@ export function FundPool({ survey, onFunded }: FundPoolProps) {
         )}
       </div>
 
-      {error && (
+      {/* Show Preparation Error */}
+      {preparationError && (
         <div className="p-4 mb-4 bg-red-500/10 border border-red-500/20 rounded-lg">
-          <p className="text-red-200 text-sm font-medium mb-1">Request denied.</p>
-          <p className="text-red-300/80 text-xs">{error}</p>
-          {debugInfo && (
-            <p className="text-red-400/60 text-[10px] mt-2 font-mono">{debugInfo}</p>
-          )}
+          <p className="text-red-200 text-sm font-medium mb-1">Configuration Error</p>
+          <p className="text-red-300/80 text-xs">{preparationError}</p>
         </div>
       )}
 
-      {calls.length > 0 ? (
+      {/* Show Transaction Error */}
+      {txError && (
+        <div className="p-4 mb-4 bg-red-500/10 border border-red-500/20 rounded-lg">
+          <p className="text-red-200 text-sm font-medium mb-1">Transaction Failed</p>
+          <p className="text-red-300/80 text-xs">{txError}</p>
+        </div>
+      )}
+
+      {debugInfo && (
+        <p className="text-[10px] text-gray-500 font-mono mb-2 text-center opacity-50">
+          {debugInfo}
+        </p>
+      )}
+
+      {calls.length > 0 && !preparationError ? (
         <Transaction
           chainId={baseSepolia.id}
           calls={calls}
           onSuccess={handleSuccess}
           onError={handleError}
         >
-        <TransactionButton
-          text={`Fund ${survey.poolAmount} ${survey.poolToken}`}
-          className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white py-3 rounded-xl font-medium hover:shadow-lg transition-all"
-        />
+          <TransactionButton
+            text={`Fund ${survey.poolAmount} ${survey.poolToken}`}
+            className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white py-3 rounded-xl font-medium hover:shadow-lg transition-all"
+          />
           <TransactionStatus>
             <TransactionStatusLabel />
             <TransactionStatusAction />
@@ -171,7 +172,7 @@ export function FundPool({ survey, onFunded }: FundPoolProps) {
       <p className="mt-4 text-xs text-gray-500 text-center">
         Funds will be deposited to the SurveyPool contract
       </p>
-      
+
       {/* Contract info */}
       <div className="mt-3 p-3 bg-white/5 border border-white/10 rounded-lg">
         <p className="text-[10px] text-gray-500 mb-1">Contract Address:</p>
@@ -179,17 +180,16 @@ export function FundPool({ survey, onFunded }: FundPoolProps) {
           {SURVEY_POOL_ADDRESS}
         </p>
       </div>
-      
+
       {/* Testnet indicator */}
       <div className="mt-3 px-3 py-1.5 bg-yellow-500/10 border border-yellow-500/20 rounded-lg text-center">
         <p className="text-xs text-yellow-400 font-medium">
           ⚠️ Base Sepolia Testnet
         </p>
         <p className="text-[10px] text-yellow-400/60">
-          Get test ETH from <a href="https://www.alchemy.com/faucets/base-sepolia" target="_blank" rel="noopener noreferrer" className="underline hover:text-yellow-300">faucet</a>
+          Get test ETH from faucet
         </p>
       </div>
     </GlassCard>
   );
 }
-
