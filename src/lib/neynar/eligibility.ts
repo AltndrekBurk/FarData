@@ -450,23 +450,19 @@ async function fetchProfileForEligibility(fid: number): Promise<TempProfileData 
     // Fix: Parse registered_at correctly - Neynar API may return different formats
     let registeredAt: Date;
     
-    // Debug: Log raw API response with ALL date-related fields
-    console.log('[Eligibility] Neynar API response for FID', fid, ':', {
+    // Debug: Log ALL available fields in user object to understand API response structure
+    console.log('[Eligibility] Neynar API response for FID', fid, '- Available fields:', Object.keys(user));
+    console.log('[Eligibility] Neynar API response for FID', fid, '- Date-related fields:', {
       registered_at: user.registered_at,
       registered_at_type: typeof user.registered_at,
       timestamp: user.timestamp,
       timestamp_type: typeof user.timestamp,
       created_at: user.created_at,
       created_at_type: typeof user.created_at,
-      // Log all fields that might contain date info (for debugging only)
-      allDateFields: {
-        registered_at: user.registered_at,
-        timestamp: user.timestamp,
-        created_at: user.created_at,
-        // Check if there are other date fields
-        ...(user.custody_address && { custody_address: 'exists' }),
-        ...(user.verifications && { verifications_count: user.verifications?.length }),
-      },
+      // Check for other possible date fields
+      fid_created_at: (user as any).fid_created_at,
+      account_created_at: (user as any).account_created_at,
+      registration_timestamp: (user as any).registration_timestamp,
     });
     
     // Try multiple fields and formats
