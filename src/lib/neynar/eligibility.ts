@@ -448,7 +448,7 @@ async function fetchProfileForEligibility(fid: number): Promise<TempProfileData 
     // Extract ONLY allowed fields - ignore everything else
     // Per .cursorrules: "FORBIDDEN (even temporarily): username, bio, profile image"
     // Fix: Parse registered_at correctly - Neynar API may return different formats
-    let registeredAt: Date;
+    let registeredAt: Date | null = null;
     
     // Debug: Log ALL available fields in user object to understand API response structure
     console.log('[Eligibility] Neynar API response for FID', fid, '- Available fields:', Object.keys(user));
@@ -557,6 +557,12 @@ async function fetchProfileForEligibility(fid: number): Promise<TempProfileData 
         // Use epoch (1970) to fail eligibility check safely (better than current time)
         registeredAt = new Date(0);
       }
+    }
+    
+    // Ensure registeredAt is set (should never be null at this point, but TypeScript needs it)
+    if (!registeredAt) {
+      console.error('[Eligibility] ⚠️ registeredAt is still null after all checks, using epoch');
+      registeredAt = new Date(0);
     }
     
     // Validate parsed date
