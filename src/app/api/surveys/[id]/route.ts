@@ -7,13 +7,13 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
-import { 
+import {
   SurveyStatus,
   ApiResponse,
   Survey,
 } from '~/lib/db/schema';
-import { 
-  getSurvey, 
+import {
+  getSurvey,
   updateSurveyStatus,
   submitForPayment,
   activateSurvey,
@@ -35,10 +35,10 @@ export async function GET(
 ): Promise<NextResponse<ApiResponse<Survey>>> {
   try {
     requireFeature('SURVEYS');
-    
+
     const { id } = await params;
     const survey = await getSurvey(id);
-    
+
     if (!survey) {
       return NextResponse.json(
         {
@@ -48,7 +48,7 @@ export async function GET(
         { status: 404 }
       );
     }
-    
+
     return NextResponse.json({
       success: true,
       data: survey,
@@ -85,10 +85,10 @@ export async function PATCH(
 ): Promise<NextResponse<ApiResponse<Survey>>> {
   try {
     requireFeature('SURVEYS');
-    
+
     const { id } = await params;
     const body = await request.json();
-    
+
     // Validate input
     const parseResult = UpdateSurveySchema.safeParse(body);
     if (!parseResult.success) {
@@ -100,24 +100,25 @@ export async function PATCH(
         { status: 400 }
       );
     }
-    
+
     const { action } = parseResult.data;
-    
+
     // First, verify survey exists
     const existingSurvey = await getSurvey(id);
     if (!existingSurvey) {
       console.error(`[PATCH /api/surveys/${id}] Survey not found for action: ${action}`);
+
       return NextResponse.json(
         {
           success: false,
-          error: `Quest not found (ID: ${id})`,
+          error: `Quest not found (ID: ${id}). It may have been deleted or the link is incorrect.`,
         },
         { status: 404 }
       );
     }
-    
+
     let survey: Survey | null = null;
-    
+
     switch (action) {
       case 'submitForPayment':
         try {
@@ -133,11 +134,11 @@ export async function PATCH(
           );
         }
         break;
-        
+
       case 'close':
         survey = await updateSurveyStatus(id, SurveyStatus.CLOSED);
         break;
-        
+
       case 'activateFreeSurvey':
         // For 0 ETH pool surveys - activate directly without payment
         // Verify pool amount is 0
@@ -148,7 +149,7 @@ export async function PATCH(
             { status: 400 }
           );
         }
-        
+
         // Move through states: DRAFT -> PENDING_PAYMENT -> ACTIVE
         if (existingSurvey.status === SurveyStatus.DRAFT) {
           try {
@@ -164,7 +165,7 @@ export async function PATCH(
             );
           }
         }
-        
+
         // Activate with a marker for free surveys (no actual tx)
         try {
           survey = await activateSurvey(id, 'FREE_SURVEY_NO_PAYMENT');
@@ -180,7 +181,7 @@ export async function PATCH(
         }
         break;
     }
-    
+
     if (!survey) {
       console.error(`[PATCH /api/surveys/${id}] Survey is null after action: ${action}`);
       return NextResponse.json(
@@ -191,7 +192,7 @@ export async function PATCH(
         { status: 500 }
       );
     }
-    
+
     return NextResponse.json({
       success: true,
       data: survey,
