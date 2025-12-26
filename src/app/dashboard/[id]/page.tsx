@@ -110,7 +110,16 @@ export default function SurveyAnalyticsPage() {
   }, [surveyId, isConnected, address, fetchData]);
 
   const handleFunded = async (txHash: string) => {
+    console.log('[Dashboard] handleFunded called with txHash:', txHash);
+    
+    if (!txHash || !txHash.startsWith('0x')) {
+      console.error('[Dashboard] Invalid txHash:', txHash);
+      setError('Invalid transaction hash');
+      return;
+    }
+    
     try {
+      console.log('[Dashboard] Calling /api/surveys/${surveyId}/fund with txHash:', txHash);
       const response = await fetch(`/api/surveys/${surveyId}/fund`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -118,13 +127,18 @@ export default function SurveyAnalyticsPage() {
       });
 
       const data = await response.json();
+      console.log('[Dashboard] Fund API response:', data);
+      
       if (data.success) {
-        fetchData();
+        console.log('[Dashboard] Funding confirmed, refreshing data...');
+        await fetchData();
       } else {
-        setError(data.error);
+        console.error('[Dashboard] Fund API error:', data.error);
+        setError(data.error || 'Failed to confirm funding');
       }
-    } catch (_err) {
-      setError('Failed to confirm funding');
+    } catch (err) {
+      console.error('[Dashboard] Error in handleFunded:', err);
+      setError(`Failed to confirm funding: ${err instanceof Error ? err.message : 'Unknown error'}`);
     }
   };
 

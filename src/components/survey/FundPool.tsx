@@ -60,15 +60,28 @@ export function FundPool({ survey, onFunded }: FundPoolProps) {
     ? poolAmount / survey.targetResponses
     : 0;
 
-  const handleSuccess = (response: { transactionReceipts: Array<{ transactionHash: string }> }) => {
-    const txHash = response.transactionReceipts[0]?.transactionHash;
+  const handleSuccess = (response: { transactionReceipts?: Array<{ transactionHash: string }>; transactionHash?: string }) => {
+    console.log('[FundPool] Transaction success response:', JSON.stringify(response, null, 2));
+    
+    // Try multiple ways to get transaction hash (OnchainKit may return different formats)
+    const txHash = response.transactionReceipts?.[0]?.transactionHash 
+      || response.transactionHash
+      || (response as any).hash;
+    
     if (txHash) {
-      console.log('[FundPool] Transaction successful:', txHash);
+      console.log('[FundPool] Transaction successful, hash:', txHash);
       setTxError(null);
-      onFunded(txHash);
+      
+      // Call onFunded callback
+      try {
+        onFunded(txHash);
+      } catch (err) {
+        console.error('[FundPool] Error calling onFunded callback:', err);
+        setTxError('Transaction succeeded but failed to update quest status');
+      }
     } else {
-      console.error('[FundPool] No transaction hash in response:', response);
-      setTxError('Transaction succeeded but no hash received');
+      console.error('[FundPool] No transaction hash found in response:', response);
+      setTxError('Transaction succeeded but no hash received. Please refresh the page.');
     }
   };
 
