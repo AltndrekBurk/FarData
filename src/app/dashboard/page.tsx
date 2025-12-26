@@ -125,7 +125,7 @@ export default function DashboardPage() {
             No Active Missions
           </h2>
           <p className="text-gray-400 mb-8 max-w-sm mx-auto">
-            You haven't deployed any data missions yet. Launch your first quest to collect Farcaster intel.
+            You haven&apos;t deployed any data missions yet. Launch your first quest to collect Farcaster intel.
           </p>
           <Link
             href="/dashboard/create"
