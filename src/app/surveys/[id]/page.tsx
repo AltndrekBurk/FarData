@@ -4,7 +4,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { useAccount, useConnect } from 'wagmi';
 import { coinbaseWallet } from 'wagmi/connectors';
-import { ArrowLeft, Shield, CheckCircle, Clock, AlertCircle, XCircle, Loader2, Users, Coins, Wallet, ExternalLink } from 'lucide-react';
+import { ArrowLeft, Shield, CheckCircle, Clock, AlertCircle, XCircle, Loader2, Users, Coins, Wallet } from 'lucide-react';
 import { Survey, Answer } from '~/lib/db/schema';
 import { SurveyForm } from '~/components/survey/SurveyForm';
 import { useMiniAppContext } from '~/components/MiniAppReady';
@@ -46,7 +46,7 @@ export default function SurveyDetailPage() {
 
   const { address, isConnected } = useAccount();
   const { connect } = useConnect();
-  const { context, isInMiniApp } = useMiniAppContext();
+  const { context, isInMiniApp: _isInMiniApp } = useMiniAppContext();
   const miniAppFid = context?.user?.fid;
 
   const [survey, setSurvey] = useState<Survey | null>(null);
@@ -67,7 +67,7 @@ export default function SurveyDetailPage() {
     signature: string;
     rewardAmount: string;
   } | null>(null);
-  const [claimLoading, setClaimLoading] = useState(false);
+  const [claimLoading, _setClaimLoading] = useState(false);
   const [claimError, setClaimError] = useState<string | null>(null);
   const [claimed, setClaimed] = useState(false);
 

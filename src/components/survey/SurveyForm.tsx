@@ -1,11 +1,11 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { useState } from 'react';
 import { Survey, Answer } from '~/lib/db/schema';
 import { GlassCard } from '~/components/ui/GlassCard';
 import { motion, AnimatePresence } from 'framer-motion';
 import confetti from 'canvas-confetti';
-import { ChevronRight, ChevronLeft, CheckCircle2, Sparkles } from 'lucide-react';
+import { ChevronRight, ChevronLeft, Sparkles } from 'lucide-react';
 
 interface SurveyFormProps {
   survey: Survey;
@@ -127,7 +127,7 @@ export function SurveyForm({ survey, onSubmit, isSubmitting }: SurveyFormProps) 
 
   if (showCompletion) {
     return (
-      <motion.div 
+      <motion.div
         initial={{ opacity: 0, scale: 0.95, y: 20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         transition={{ duration: 0.5, ease: "easeOut" }}
@@ -137,7 +137,7 @@ export function SurveyForm({ survey, onSubmit, isSubmitting }: SurveyFormProps) 
           <div className="absolute inset-0 bg-gradient-to-tr from-primary/10 via-purple-500/5 to-transparent opacity-50" />
 
           <div className="relative z-10 flex flex-col items-center">
-            <motion.div 
+            <motion.div
               initial={{ scale: 0 }}
               animate={{ scale: 1 }}
               transition={{ delay: 0.2, type: "spring", stiffness: 200, damping: 15 }}
@@ -148,7 +148,7 @@ export function SurveyForm({ survey, onSubmit, isSubmitting }: SurveyFormProps) 
               </div>
             </motion.div>
 
-            <motion.h2 
+            <motion.h2
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.3 }}
@@ -156,7 +156,7 @@ export function SurveyForm({ survey, onSubmit, isSubmitting }: SurveyFormProps) 
             >
               Quest Complete!
             </motion.h2>
-            <motion.p 
+            <motion.p
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               transition={{ delay: 0.4 }}

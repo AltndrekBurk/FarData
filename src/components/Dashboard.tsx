@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useDisconnect } from 'wagmi';
-import { Search, Database, Wallet, Plus, LogOut, User, BarChart, Shield, Zap, Lock, ChevronRight, Microscope } from 'lucide-react';
+import { Wallet, Plus, LogOut, User, BarChart, Shield, Zap, Lock, ChevronRight } from 'lucide-react';
 import { GlassCard } from '~/components/ui/GlassCard';
 import { DataBackground } from '~/components/ui/DataBackground';
 

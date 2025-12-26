@@ -9,10 +9,9 @@
  * - getPool: Get pool info
  */
 
-import { 
-  createPublicClient, 
-  createWalletClient, 
-  http, 
+import {
+  createPublicClient,
+  http,
   parseEther,
   keccak256,
   toBytes,
@@ -20,7 +19,6 @@ import {
   type Hex,
 } from 'viem';
 import { baseSepolia } from 'viem/chains';
-import { privateKeyToAccount } from 'viem/accounts';
 
 // Contract address on Base Sepolia (deployed 2025-12-25)
 // Fallback to deployed address if env not set
@@ -109,7 +107,7 @@ export function getCreatePoolCalldata(
   poolAmountEth: string
 ) {
   const surveyIdBytes32 = surveyIdToBytes32(surveyId);
-  
+
   return {
     to: SURVEY_POOL_ADDRESS,
     value: parseEther(poolAmountEth),
@@ -131,7 +129,7 @@ export function getClaimRewardCalldata(
   signature: Hex
 ) {
   const surveyIdBytes32 = surveyIdToBytes32(surveyId);
-  
+
   return {
     to: SURVEY_POOL_ADDRESS,
     value: 0n,
@@ -152,14 +150,14 @@ export async function canParticipantClaim(
 ): Promise<boolean> {
   try {
     const surveyIdBytes32 = surveyIdToBytes32(surveyId);
-    
+
     const result = await publicClient.readContract({
       address: SURVEY_POOL_ADDRESS,
       abi: SURVEY_POOL_ABI,
       functionName: 'canClaim',
       args: [surveyIdBytes32, participantAddress],
     });
-    
+
     return result as boolean;
   } catch (error) {
     console.error('Error checking claim status:', error);
@@ -176,14 +174,14 @@ export async function hasParticipantClaimed(
 ): Promise<boolean> {
   try {
     const surveyIdBytes32 = surveyIdToBytes32(surveyId);
-    
+
     const result = await publicClient.readContract({
       address: SURVEY_POOL_ADDRESS,
       abi: SURVEY_POOL_ABI,
       functionName: 'hasClaimed',
       args: [surveyIdBytes32, participantAddress],
     });
-    
+
     return result as boolean;
   } catch (error) {
     console.error('Error checking claimed status:', error);
@@ -197,14 +195,14 @@ export async function hasParticipantClaimed(
 export async function getPoolInfo(surveyId: string) {
   try {
     const surveyIdBytes32 = surveyIdToBytes32(surveyId);
-    
+
     const result = await publicClient.readContract({
       address: SURVEY_POOL_ADDRESS,
       abi: SURVEY_POOL_ABI,
       functionName: 'getPool',
       args: [surveyIdBytes32],
     });
-    
+
     const [
       totalAmount,
       remainingAmount,
@@ -214,7 +212,7 @@ export async function getPoolInfo(surveyId: string) {
       creator,
       active,
     ] = result as [bigint, bigint, bigint, bigint, bigint, `0x${string}`, boolean];
-    
+
     return {
       totalAmount,
       remainingAmount,
