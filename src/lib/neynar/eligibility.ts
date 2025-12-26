@@ -522,9 +522,41 @@ async function fetchProfileForEligibility(fid: number): Promise<TempProfileData 
       }
       console.log('[Eligibility] Using timestamp field:', registeredAt.toISOString());
     } else {
-      // Last resort: use current time (shouldn't happen)
-      console.warn('[Eligibility] No registered_at, created_at, or timestamp found, using current time');
-      registeredAt = new Date();
+      // Last resort: Check for other possible date fields
+      // Some Neynar API versions might use different field names
+      const alternativeFields = [
+        (user as any).fid_created_at,
+        (user as any).account_created_at,
+        (user as any).registration_timestamp,
+        (user as any).registered_timestamp,
+      ];
+      
+      let foundAlternative = false;
+      for (const altField of alternativeFields) {
+        if (altField) {
+          if (typeof altField === 'string' && altField.includes('T')) {
+            registeredAt = new Date(altField);
+            console.log('[Eligibility] Using alternative date field (ISO):', registeredAt.toISOString());
+            foundAlternative = true;
+            break;
+          } else if (typeof altField === 'number' && altField > 0) {
+            const timestamp = altField > 1000000000000 ? altField : altField * 1000;
+            registeredAt = new Date(timestamp);
+            console.log('[Eligibility] Using alternative date field (timestamp):', registeredAt.toISOString());
+            foundAlternative = true;
+            break;
+          }
+        }
+      }
+      
+      if (!foundAlternative) {
+        // Last resort: use a very old date to fail eligibility check safely
+        console.error('[Eligibility] ⚠️ No registered_at, created_at, timestamp, or alternative date fields found for FID', fid);
+        console.error('[Eligibility] Full user object keys:', Object.keys(user));
+        console.error('[Eligibility] User object sample (first 500 chars):', JSON.stringify(user).substring(0, 500));
+        // Use epoch (1970) to fail eligibility check safely (better than current time)
+        registeredAt = new Date(0);
+      }
     }
     
     // Validate parsed date
