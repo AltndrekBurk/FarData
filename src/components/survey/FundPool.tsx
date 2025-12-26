@@ -68,18 +68,18 @@ export function FundPool({ survey, onFunded }: FundPoolProps) {
     : 0;
 
   const handleSuccess = (response: { transactionReceipts?: Array<{ transactionHash: string }>; transactionHash?: string; hash?: string }) => {
-    console.log('[FundPool] ✅ Transaction success response:', JSON.stringify(response, null, 2));
-    
+    console.log('[FundPool] ✅ Transaction success response:', response);
+
     // Try multiple ways to get transaction hash (OnchainKit may return different formats)
-    const txHash = response.transactionReceipts?.[0]?.transactionHash 
+    const txHash = response.transactionReceipts?.[0]?.transactionHash
       || response.transactionHash
       || response.hash
       || (response as any).hash;
-    
+
     if (txHash && typeof txHash === 'string' && txHash.startsWith('0x')) {
       console.log('[FundPool] ✅ Transaction successful, hash:', txHash);
       setTxError(null);
-      
+
       // Call onFunded callback
       try {
         console.log('[FundPool] Calling onFunded callback with hash:', txHash);
@@ -89,17 +89,13 @@ export function FundPool({ survey, onFunded }: FundPoolProps) {
         setTxError('Transaction succeeded but failed to update quest status. Please refresh the page.');
       }
     } else {
-      console.error('[FundPool] ❌ No valid transaction hash found in response:', {
-        response,
-        txHash,
-        type: typeof txHash,
-      });
+      console.error('[FundPool] ❌ No valid transaction hash found in response:', response);
       setTxError('Transaction succeeded but no hash received. Please check the transaction in your wallet and refresh the page.');
     }
   };
 
   const handleError = (err: { message?: string; code?: string; data?: any; name?: string }) => {
-    console.error('[FundPool] Transaction error:', JSON.stringify(err, null, 2));
+    console.error('[FundPool] Transaction error:', err);
 
     // More detailed error messages
     let errorMessage = 'Transaction failed';
